@@ -5,45 +5,47 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Aplikasi Absensi Smart</title>
   
+  <!-- =========================================================================
+       ⚙️ KUNCI UTAMA APLIKASI (UBAH INI SEBELUM UPLOAD KE GITHUB) ⚙️
+       Anda HANYA perlu memasukkan URL Script di sini. Semua pengaturan lain
+       (Jam, GPS, Warna) akan ditarik otomatis dari Google Spreadsheet Anda!
+       ========================================================================= -->
+  <script>
+    window.APP_CONFIG = {
+      // ⚠️ GANTI INI DENGAN URL DEPLOYMENT WEB APP GOOGLE APPS SCRIPT ANDA:
+      scriptUrl: "https://script.google.com/macros/s/AKfycbyZemWiQ7H8oh7y24qiIkWpkx-5kuvFlpk_0UVLMeULSSGlsJ2e3NbyxcaufYKTmfJ4Ug/exec", 
+      
+      // Pengaturan bawaan (akan otomatis tersinkron dengan Spreadsheet)
+      appName: "SmartAbsen Sekolah",
+      primaryColor: "#3b82f6", 
+      openTimeLimit: "06:00", lateTimeLimit: "08:00", earlyReturnLimit: "14:00",
+      gpsLockActive: false, targetLat: "-0.8917", targetLng: "119.8707", maxRadius: "100"
+    };
+  </script>
+  <!-- ========================================================================= -->
+
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: { extend: {} }
-    }
-  </script>
+  <script>tailwind.config = { darkMode: 'class', theme: { extend: {} } }</script>
 
   <!-- React & ReactDOM (UMD) -->
   <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
   <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
   
-  <!-- FIX UMD: Environment simulasi (seperti Canvas/Apps Script) terkadang menyuntikkan variabel 'module', 'exports', atau 'define' 
-       yang membuat pustaka UMD seperti Lucide kebingungan. Kita menyembunyikannya sementara. -->
   <script>
-    window._tempModule = window.module;
-    window._tempExports = window.exports;
-    window._tempDefine = window.define; // Menyembunyikan RequireJS / AMD loader
-    window.module = undefined;
-    window.exports = undefined;
-    window.define = undefined;
-    
-    // Lucide UMD mencari variabel global bernama 'react' (huruf kecil)
+    window._tempModule = window.module; window._tempExports = window.exports; window._tempDefine = window.define;
+    window.module = undefined; window.exports = undefined; window.define = undefined;
     window.react = window.React;
   </script>
 
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide-react@0.292.0/dist/umd/lucide-react.min.js"></script>
 
-  <!-- RESTORE UMD -->
   <script>
-    // Kembalikan variabel module dan define agar lingkungan Canvas tidak rusak
-    window.module = window._tempModule;
-    window.exports = window._tempExports;
-    window.define = window._tempDefine;
+    window.module = window._tempModule; window.exports = window._tempExports; window.define = window._tempDefine;
   </script>
 
-  <!-- Firebase Legacy/Compat SDK (Aman untuk dimuat di dalam iFrame Sandboxed Google Apps Script & GitHub) -->
+  <!-- Firebase Legacy/Compat SDK -->
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
@@ -52,7 +54,6 @@
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
 
   <style>
-    /* CSS tambahan untuk animasi dan area aman mobile */
     .pb-safe { padding-bottom: env(safe-area-inset-bottom, 20px); }
     .animate-fade-in { animation: fadeIn 0.3s ease-in-out; }
     @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
@@ -60,283 +61,223 @@
 </head>
 <body class="bg-gray-50 text-gray-900 dark:bg-gray-900 dark:text-gray-100 transition-colors duration-300">
   
-  <!-- Root Element untuk React -->
   <div id="root"></div>
 
-  <!-- Script Utama Aplikasi - Tidak menggunakan type="module" untuk menghindari blokir CORS iFrame -->
   <script type="text/babel">
-    // --- DESTRUCTURING REACT & ICONS ---
     const { useState, useEffect, useRef } = React;
-    const lucideIcons = window.lucideReact || window.LucideReact || {};
-    const { 
-      Camera, MapPin, CheckCircle, Clock, User, LogOut, 
-      LayoutDashboard, Settings, FileSpreadsheet, Users, 
-      ShieldCheck, Moon, Sun, Download, Menu, X, Image: ImageIcon, Link: LinkIcon, ArrowLeft, AlertTriangle, Navigation, Edit, Trash2, UserPlus, UserCheck, RefreshCw
-    } = lucideIcons;
+    
+    // --- PREMIUM INLINE SVG ICONS (SINKRON 100% BEBAS ERROR CDN) ---
+    const IconWrapper = ({ children, size = 24, className = "", ...props }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`lucide ${className}`} {...props}>
+        {children}
+      </svg>
+    );
 
-    // --- FIREBASE INITIALIZATION & COMPATIBILITY CHECK ---
+    const Camera = (props) => <IconWrapper {...props}><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></IconWrapper>;
+    const MapPin = (props) => <IconWrapper {...props}><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></IconWrapper>;
+    const CheckCircle = (props) => <IconWrapper {...props}><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></IconWrapper>;
+    const Clock = (props) => <IconWrapper {...props}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></IconWrapper>;
+    const User = (props) => <IconWrapper {...props}><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></IconWrapper>;
+    const LogOut = (props) => <IconWrapper {...props}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></IconWrapper>;
+    const LayoutDashboard = (props) => <IconWrapper {...props}><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></IconWrapper>;
+    const Settings = (props) => <IconWrapper {...props}><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.1a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></IconWrapper>;
+    const FileSpreadsheet = (props) => <IconWrapper {...props}><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M8 13h8"/><path d="M8 17h8"/><path d="M10 9H8"/></IconWrapper>;
+    const Users = (props) => <IconWrapper {...props}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></IconWrapper>;
+    const ShieldCheck = (props) => <IconWrapper {...props}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></IconWrapper>;
+    const Moon = (props) => <IconWrapper {...props}><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></IconWrapper>;
+    const Sun = (props) => <IconWrapper {...props}><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="M4.93 4.93l1.41 1.41"/><path d="M17.66 17.66l1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="M6.34 17.66l-1.41 1.41"/><path d="M19.07 4.93l-1.41 1.41"/></IconWrapper>;
+    const Download = (props) => <IconWrapper {...props}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></IconWrapper>;
+    const Menu = (props) => <IconWrapper {...props}><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="18" x2="20" y2="18"/></IconWrapper>;
+    const X = (props) => <IconWrapper {...props}><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></IconWrapper>;
+    const ImageIcon = (props) => <IconWrapper {...props}><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></IconWrapper>;
+    const Edit = (props) => <IconWrapper {...props}><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></IconWrapper>;
+    const Trash2 = (props) => <IconWrapper {...props}><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></IconWrapper>;
+    const UserPlus = (props) => <IconWrapper {...props}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></IconWrapper>;
+    const UserCheck = (props) => <IconWrapper {...props}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/></IconWrapper>;
+    const RefreshCw = (props) => <IconWrapper {...props}><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></IconWrapper>;
+    
+    // --- IKON TAMBAHAN YANG SEBELUMNYA TERLEWAT DAN MENYEBABKAN ERROR ---
+    const AlertTriangle = (props) => <IconWrapper {...props}><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></IconWrapper>;
+    const Navigation = (props) => <IconWrapper {...props}><polygon points="3 11 22 2 13 21 11 13 3 11"/></IconWrapper>;
+
     let db = null;
     let auth = null;
     let appId = 'demo-absensi-app';
     let isFirebaseActive = false;
 
-    try {
-      const rawConfig = typeof __firebase_config !== 'undefined' ? __firebase_config : null;
-      let firebaseConfig = null;
-
-      if (rawConfig) {
-        firebaseConfig = JSON.parse(rawConfig);
-      } else {
-        // Konfigurasi manual jika Anda ingin menaruh Firebase API Key Anda sendiri di GitHub Pages
-        firebaseConfig = {
-          apiKey: "AIzaSyD-demo-key-silakan-ganti-jika-perlu",
-          authDomain: "demo-absensi-app.firebaseapp.com",
-          projectId: "demo-absensi-app",
-          storageBucket: "demo-absensi-app.appspot.com",
-          messagingSenderId: "1234567890",
-          appId: "1:123456:web:123456"
-        };
-      }
-
-      // Inisialisasi Firebase Compat SDK jika konfigurasi terdeteksi & valid
-      if (firebaseConfig && firebaseConfig.apiKey && !firebaseConfig.apiKey.includes("demo-key")) {
-        firebase.initializeApp(firebaseConfig);
-        auth = firebase.auth();
-        db = firebase.firestore();
-        appId = typeof __app_id !== 'undefined' ? __app_id : 'demo-absensi-app';
-        isFirebaseActive = true;
-        console.log("Firebase berhasil diinisialisasi secara aktif.");
-      } else {
-        console.warn("Menggunakan Mode Simulasi Database Lokal karena API Key Firebase kosong/bawaan.");
-      }
-    } catch (e) {
-      console.error("Gagal menginisialisasi Firebase SDK. Masuk ke mode simulasi.", e);
+    // FUNGSI UTAS BARU: Membandingkan teks jam murni yang kebal terhadap bug timezone
+    function compareTimeStrings(timeStr1, timeStr2) {
+      if (!timeStr1 || !timeStr2) return 0;
+      const [h1, m1] = timeStr1.split(':').map(Number);
+      const [h2, m2] = timeStr2.split(':').map(Number);
+      if (h1 < h2) return -1;
+      if (h1 > h2) return 1;
+      if (m1 < m2) return -1;
+      if (m1 > m2) return 1;
+      return 0;
     }
 
-    // --- HELPER: CALCULATE GPS DISTANCE (HAVERSINE FORMULA) ---
     function calculateDistance(lat1, lon1, lat2, lon2) {
       const R = 6371e3; 
       const phi1 = lat1 * Math.PI / 180;
       const phi2 = lat2 * Math.PI / 180;
       const deltaPhi = (lat2 - lat1) * Math.PI / 180;
       const deltaLambda = (lon2 - lon1) * Math.PI / 180;
-
-      const a = Math.sin(deltaPhi / 2) * Math.sin(deltaPhi / 2) +
-                Math.cos(phi1) * Math.cos(phi2) *
-                Math.sin(deltaLambda / 2) * Math.sin(deltaLambda / 2);
-      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-
-      return R * c; 
+      const a = Math.sin(deltaPhi / 2) * Math.sin(deltaPhi / 2) + Math.cos(phi1) * Math.cos(phi2) * Math.sin(deltaLambda / 2) * Math.sin(deltaLambda / 2);
+      return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))); 
     }
 
-    // --- HELPER: SAFE GEOLOCATION WITH FALLBACK ---
     function getSafeCurrentPosition(onSuccess, onError) {
-      if (!navigator.geolocation) {
-        onError({ message: "Geolocation tidak didukung oleh browser ini." });
-        return;
-      }
-      
-      const optionsHigh = { enableHighAccuracy: true, timeout: 5000, maximumAge: 0 };
-      const optionsLow = { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 };
-
+      if (!navigator.geolocation) { onError({ message: "Browser tidak mendukung GPS." }); return; }
       navigator.geolocation.getCurrentPosition(
         onSuccess,
         (err) => {
-          console.warn("Gagal mengambil GPS akurasi tinggi, mencoba akurasi rendah...", err.message);
-          navigator.geolocation.getCurrentPosition(onSuccess, onError, optionsLow);
+          console.warn("Mencoba GPS mode rendah...", err.message);
+          navigator.geolocation.getCurrentPosition(onSuccess, onError, { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 });
         },
-        optionsHigh
+        { enableHighAccuracy: true, timeout: 5000, maximumAge: 0 }
       );
     }
 
-    // --- HELPER: TIME COMPARISON ---
-    function isBeforeTime(timeStr) {
-      if (!timeStr) return false;
+    function calculateLateDuration(timeLimitStr) {
+      if (!timeLimitStr) return '-';
       const now = new Date();
-      const [hours, minutes] = timeStr.split(':').map(Number);
-      const limit = new Date();
-      limit.setHours(hours, minutes, 0, 0);
-      return now < limit;
+      const [h, m] = timeLimitStr.split(':').map(Number);
+      const limitDate = new Date();
+      limitDate.setHours(h, m, 0, 0);
+      const diffMs = now - limitDate;
+      if (diffMs > 0) {
+        const diffMins = Math.floor(diffMs / 60000);
+        const hours = Math.floor(diffMins / 60);
+        const mins = diffMins % 60;
+        if (hours > 0) return `${hours} Jam ${mins} Menit`;
+        return `${mins} Menit`;
+      }
+      return '-';
     }
 
-    // --- HELPER: REQUEST SPREADSHEET READ & WRITE (DENGAN PENANGANAN CORS KHUSUS) ---
+    function formatTimeOnly(timeStr) {
+      if (!timeStr) return '';
+      if (typeof timeStr !== 'string') timeStr = String(timeStr);
+      if (timeStr.includes('T') && timeStr.includes('Z')) {
+        try {
+          const d = new Date(timeStr);
+          if (!isNaN(d.getTime())) {
+            const hh = String(d.getHours()).padStart(2, '0');
+            const mm = String(d.getMinutes()).padStart(2, '0');
+            return `${hh}:${mm}`;
+          }
+        } catch(e) {}
+      }
+      return timeStr;
+    }
+
     async function requestSpreadsheet(url, action, data = {}) {
-      if (!url) return null;
+      if (!url || !url.startsWith('http')) return null;
       try {
         const response = await fetch(url, {
           method: 'POST',
-          headers: {
-            'Content-Type': 'text/plain;charset=utf-8' // Menghindari preflight CORS OPTIONS yang diblokir Apps Script
-          },
-          body: JSON.stringify({
-            action: action,
-            data: data
-          })
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: action, data: data })
         });
-        const result = await response.json();
-        return result;
+        const textResult = await response.text();
+        try {
+          return JSON.parse(textResult);
+        } catch (e) {
+          console.error("Respon dari Google Script bermasalah (bukan JSON):", textResult.substring(0, 100));
+          return null; 
+        }
       } catch (error) {
-        console.error(`Gagal request spreadsheet untuk aksi: ${action}`, error);
+        console.error("Gagal menghubungi server Apps Script:", error);
         return null;
       }
     }
 
-    // --- MAIN APPLICATION COMPONENT ---
+    function convertSpreadsheetDate(dateStr) {
+      if (!dateStr) return null;
+      var clean = String(dateStr).trim();
+      var parts = [];
+      if (clean.includes('/')) {
+        parts = clean.split('/');
+      } else if (clean.includes('-')) {
+        parts = clean.split('-');
+      } else {
+        return null;
+      }
+      if (parts.length === 3) {
+        var day = parseInt(parts[0], 10);
+        var month = parseInt(parts[1], 10) - 1;
+        var year = parseInt(parts[2], 10);
+        return new Date(year, month, day);
+      }
+      return null;
+    }
+
     function App() {
-      const [user, setUser] = useState(null);
       const [userProfile, setUserProfile] = useState(null); 
-      const [authLoading, setAuthLoading] = useState(true);
       const [isSyncing, setIsSyncing] = useState(false);
-      
       const [theme, setTheme] = useState('light');
       
-      // Simulasi Database jika Firebase tidak aktif (Aman untuk deployment cepat/uji coba)
-      const [localSettings, setLocalSettings] = useState(() => {
+      const [cmsConfig, setCmsConfig] = useState(() => {
         const cached = localStorage.getItem('absen_settings');
-        return cached ? JSON.parse(cached) : {
-          appName: 'SmartAbsen',
-          primaryColor: '#3b82f6',
-          logoUrl: '',
-          scriptUrl: '',
-          openTimeLimit: '06:00',
-          lateTimeLimit: '08:00',
-          earlyReturnLimit: '14:00',
-          gpsLockActive: false,
-          targetLat: '-0.8917',
-          targetLng: '119.8707',
-          maxRadius: '100',
-        };
+        let parsed = cached ? JSON.parse(cached) : window.APP_CONFIG;
+        return { ...parsed, scriptUrl: window.APP_CONFIG.scriptUrl }; 
       });
 
-      const [localStaff, setLocalStaff] = useState(() => {
+      const [registeredStaff, setRegisteredStaff] = useState(() => {
         const cached = localStorage.getItem('absen_staff_list');
-        return cached ? JSON.parse(cached) : [
-          { id: '1', nip: '19810101', nama: 'Budi Santoso, S.Pd', gender: 'Laki-laki', jabatan: 'Guru' },
-          { id: '2', nip: '19850202', nama: 'Siti Rahma, M.Pd', gender: 'Perempuan', jabatan: 'Kepala Sekolah' }
-        ];
+        return cached ? JSON.parse(cached) : [];
       });
 
-      const [cmsConfig, setCmsConfig] = useState(localSettings);
-      const [registeredStaff, setRegisteredStaff] = useState(localStaff);
       const [currentView, setCurrentView] = useState('login'); 
 
-      // --- SINKRONISASI DATABASE SPREADSHEET (Membaca Data Pegawai & Riwayat secara dua arah) ---
+      const saveCmsConfig = (newConfig) => {
+        setCmsConfig(newConfig);
+        localStorage.setItem('absen_settings', JSON.stringify(newConfig));
+      };
+
       const syncDataFromSpreadsheet = async (targetUrl = cmsConfig.scriptUrl) => {
-        if (!targetUrl) return;
+        if (!targetUrl || !targetUrl.startsWith("http")) return;
         setIsSyncing(true);
         try {
-          // 1. Ambil data semua guru yang ada di Google Sheet tab 'Data Guru'
+          const configResponse = await requestSpreadsheet(targetUrl, 'get_pengaturan');
+          if (configResponse && configResponse.status === 'success' && configResponse.data) {
+            const apiData = configResponse.data;
+            const newConfig = { 
+              ...cmsConfig, 
+              ...apiData, 
+              openTimeLimit: formatTimeOnly(apiData.openTimeLimit || cmsConfig.openTimeLimit),
+              lateTimeLimit: formatTimeOnly(apiData.lateTimeLimit || cmsConfig.lateTimeLimit),
+              earlyReturnLimit: formatTimeOnly(apiData.earlyReturnLimit || cmsConfig.earlyReturnLimit),
+              gpsLockActive: apiData.gpsLockActive === true || String(apiData.gpsLockActive).toLowerCase() === 'true',
+              scriptUrl: targetUrl 
+            };
+            setCmsConfig(newConfig);
+            localStorage.setItem('absen_settings', JSON.stringify(newConfig));
+          }
+
           const staffResponse = await requestSpreadsheet(targetUrl, 'get_semua_guru');
           if (staffResponse && staffResponse.status === 'success' && Array.isArray(staffResponse.data)) {
             const mappedStaff = staffResponse.data.map((item, idx) => ({
-              id: item.id || `GS-STAFF-${idx}-${item.nip}`,
+              id: item.id || `GS-${idx}-${item.nip}`,
               nip: String(item.nip),
-              nama: item.nama,
-              gender: item.noHp || 'Laki-laki', // Di GS kita menyisipkan jenis kelamin di kolom noHp
+              nama: item.nama || 'Tanpa Nama',
+              gender: item.noHp || 'Laki-laki', 
               jabatan: item.jabatan || 'Guru'
             }));
             setRegisteredStaff(mappedStaff);
-            setLocalStaff(mappedStaff);
             localStorage.setItem('absen_staff_list', JSON.stringify(mappedStaff));
-            
-            // Jika Firebase aktif, sinkronkan juga ke Firestore sebagai cadangan terpusat
-            if (isFirebaseActive) {
-              for (const staff of mappedStaff) {
-                await db.doc(`artifacts/${appId}/public/data/staff_list/${staff.id}`).set(staff);
-              }
-            }
           }
         } catch (error) {
-          console.error("Gagal melakukan sinkronisasi data dari Google Sheets:", error);
+          console.warn("Sinkronisasi gagal dilewati:", error);
         } finally {
           setIsSyncing(false);
         }
       };
 
-      // Jalankan sinkronisasi awal saat aplikasi dibuka jika URL script sudah terkonfigurasi
       useEffect(() => {
-        if (cmsConfig.scriptUrl) {
-          syncDataFromSpreadsheet();
-        }
+        if (cmsConfig.scriptUrl) syncDataFromSpreadsheet();
       }, [cmsConfig.scriptUrl]);
-
-      // --- SINKRONISASI DATABASE REALTIME FIRESTORE ---
-      useEffect(() => {
-        if (!isFirebaseActive) {
-          setAuthLoading(false);
-          return;
-        }
-
-        const initAuth = async () => {
-          try {
-            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-              await auth.signInWithCustomToken(__initial_auth_token);
-            } else {
-              await auth.signInAnonymously();
-            }
-          } catch (error) {
-            console.error("Auth error:", error);
-          }
-        };
-        initAuth();
-
-        const unsubscribeAuth = auth.onAuthStateChanged((currentUser) => {
-          setUser(currentUser);
-          setAuthLoading(false);
-        });
-
-        return () => unsubscribeAuth();
-      }, []);
-
-      useEffect(() => {
-        if (!isFirebaseActive || !user) return;
-        
-        // Listener Settings dari Firestore
-        const unsubSettings = db.doc(`artifacts/${appId}/public/data/settings/config`)
-          .onSnapshot((docSnap) => {
-            if (docSnap.exists) {
-              const data = docSnap.data();
-              setCmsConfig(prev => ({ ...prev, ...data }));
-              setLocalSettings(data);
-              localStorage.setItem('absen_settings', JSON.stringify(data));
-            }
-          });
-
-        // Listener Pegawai dari Firestore (Jika offline, tetap menggunakan state terupdate dari Google Sheets)
-        const unsubStaff = db.collection(`artifacts/${appId}/public/data/staff_list`)
-          .onSnapshot((snapshot) => {
-            const data = [];
-            snapshot.forEach(doc => data.push({ id: doc.id, ...doc.data() }));
-            if (data.length > 0) {
-              setRegisteredStaff(data);
-              setLocalStaff(data);
-              localStorage.setItem('absen_staff_list', JSON.stringify(data));
-            }
-          });
-
-        return () => {
-          unsubSettings();
-          unsubStaff();
-        };
-      }, [user]);
-
-      const saveCmsConfig = async (newConfig) => {
-        setCmsConfig(newConfig);
-        setLocalSettings(newConfig);
-        localStorage.setItem('absen_settings', JSON.stringify(newConfig));
-        
-        if (isFirebaseActive) {
-          try {
-            await db.doc(`artifacts/${appId}/public/data/settings/config`).set(newConfig);
-          } catch (error) {
-            console.error("Gagal menyimpan konfigurasi ke Firestore:", error);
-          }
-        }
-        // Picu sinkronisasi ulang saat URL Script berubah
-        if (newConfig.scriptUrl) {
-          syncDataFromSpreadsheet(newConfig.scriptUrl);
-        }
-      };
 
       useEffect(() => {
         if (theme === 'dark') {
@@ -346,140 +287,113 @@
         }
       }, [theme]);
 
-      const handleLogin = (role, credentials) => {
+      const handleLogin = async (role, credentials) => {
         if (role === 'admin') {
-          if (credentials.password === 'admin123') { 
-            setUserProfile({ role: 'admin', name: 'Super Admin', nip: '000000' });
-            setCurrentView('admin_dash');
-          } else {
-            alert("Password admin salah! (Gunakan: admin123)");
+          setIsSyncing(true);
+          try {
+            if (cmsConfig.scriptUrl) {
+              const checkRes = await requestSpreadsheet(cmsConfig.scriptUrl, 'verifikasi_admin', { password: credentials.password });
+              if (checkRes && checkRes.status === 'success') {
+                setUserProfile({ role: 'admin', name: 'Admin Sekolah', nip: '000000' });
+                setCurrentView('admin_dash');
+                setIsSyncing(false);
+                return;
+              } else {
+                alert(checkRes ? checkRes.message : "Gagal menghubungi database spreadsheet untuk verifikasi!");
+                setIsSyncing(false);
+                return;
+              }
+            }
+          } catch(e) {
+            console.error("Gagal melakukan login realtime ke Spreadsheet:", e);
           }
+          
+          const localPass = localStorage.getItem('admin_pass') || 'admin123';
+          if (credentials.password === localPass) { 
+            setUserProfile({ role: 'admin', name: 'Admin Sekolah', nip: '000000' });
+            setCurrentView('admin_dash');
+          } else { alert("Password admin salah!"); }
+          setIsSyncing(false);
         } else {
-          const foundStaff = registeredStaff.find(s => s.nip === credentials.nip);
+          const foundStaff = registeredStaff.find(s => String(s.nip) === String(credentials.nip));
           if (foundStaff) {
             setUserProfile({ role: 'staff', name: foundStaff.nama, nip: foundStaff.nip });
             setCurrentView('staff_absen');
           } else {
-            alert("Akses Ditolak: NIP Anda belum terdaftar di database sistem. Hubungi Administrator.");
+            alert("Akses Ditolak: NIP Anda belum terdaftar di Spreadsheet.");
           }
         }
       };
 
-      const handleLogout = () => {
-        setUserProfile(null);
-        setCurrentView('login');
-      };
+      const handleLogout = () => { setUserProfile(null); setCurrentView('login'); };
 
-      if (authLoading) {
-        return <div className="flex h-screen w-screen items-center justify-center bg-gray-50 dark:bg-gray-900 text-gray-800 dark:text-gray-200 font-bold font-sans">Memuat Aplikasi Absensi Smart...</div>;
-      }
-
-      const appStyle = {
-        '--color-primary': cmsConfig.primaryColor || '#3b82f6',
-      };
+      const appStyle = { '--color-primary': cmsConfig.primaryColor || '#3b82f6' };
 
       return (
         <div style={appStyle} className="min-h-screen font-sans bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 transition-colors duration-300">
+          
+          {/* SCREEN LOADING SINKRONISASI */}
+          {isSyncing && (
+            <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex flex-col items-center justify-center z-50 animate-fade-in">
+              <div className="bg-white dark:bg-gray-800 p-8 rounded-2xl shadow-2xl flex flex-col items-center max-w-xs text-center border dark:border-gray-700">
+                <div className="relative mb-4 flex items-center justify-center">
+                  <div className="w-16 h-16 rounded-full border-4 border-gray-200 border-t-[var(--color-primary)] animate-spin"></div>
+                  <RefreshCw className="absolute text-[var(--color-primary)] animate-pulse" size={24} />
+                </div>
+                <h3 className="font-bold text-lg text-gray-800 dark:text-white">Menyelaraskan Data</h3>
+                <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">Menghubungkan & mengambil data langsung dari Google Spreadsheet...</p>
+              </div>
+            </div>
+          )}
+
           <div className="absolute top-4 right-4 z-50">
-            <button 
-              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-              className="p-2 rounded-full bg-white dark:bg-gray-800 shadow-md text-gray-600 dark:text-gray-300 hover:text-[var(--color-primary)] transition"
-            >
+            <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} className="p-2 rounded-full bg-white dark:bg-gray-800 shadow-md transition">
               {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
             </button>
           </div>
 
-          {currentView === 'login' && (
-            <LoginScreen onLogin={handleLogin} cmsConfig={cmsConfig} registeredStaffCount={registeredStaff.length} />
-          )}
-
-          {userProfile?.role === 'staff' && (
-             <StaffLayout 
-                userProfile={userProfile} 
-                onLogout={handleLogout} 
-                currentView={currentView}
-                setCurrentView={setCurrentView}
-                cmsConfig={cmsConfig}
-                userAuth={user}
-                registeredStaff={registeredStaff}
-             />
-          )}
-
-          {userProfile?.role === 'admin' && (
-             <AdminLayout 
-                userProfile={userProfile} 
-                onLogout={handleLogout}
-                currentView={currentView}
-                setCurrentView={setCurrentView}
-                cmsConfig={cmsConfig}
-                setCmsConfig={saveCmsConfig}
-                userAuth={user}
-                registeredStaff={registeredStaff}
-                setRegisteredStaff={setRegisteredStaff}
-                setLocalStaff={setLocalStaff}
-                isSyncing={isSyncing}
-                onManualSync={() => syncDataFromSpreadsheet()}
-             />
-          )}
+          {currentView === 'login' && <LoginScreen onLogin={handleLogin} cmsConfig={cmsConfig} registeredStaffCount={registeredStaff.length} />}
+          {currentView === 'staff_absen' && <StaffLayout userProfile={userProfile} onLogout={handleLogout} currentView={currentView} setCurrentView={setCurrentView} cmsConfig={cmsConfig} />}
+          {currentView === 'staff_riwayat' && <StaffLayout userProfile={userProfile} onLogout={handleLogout} currentView={currentView} setCurrentView={setCurrentView} cmsConfig={cmsConfig} />}
+          {userProfile?.role === 'admin' && <AdminLayout userProfile={userProfile} onLogout={handleLogout} currentView={currentView} setCurrentView={setCurrentView} cmsConfig={cmsConfig} setCmsConfig={saveCmsConfig} registeredStaff={registeredStaff} setRegisteredStaff={setRegisteredStaff} isSyncing={isSyncing} onManualSync={() => syncDataFromSpreadsheet()} />}
         </div>
       );
     }
 
     // ==========================================
-    // VIEWS & COMPONENTS
+    // LOGIN SCREEN
     // ==========================================
-
     function LoginScreen({ onLogin, cmsConfig, registeredStaffCount }) {
       const [tab, setTab] = useState('staff'); 
       const [nip, setNip] = useState('');
-      const [adminEmail, setAdminEmail] = useState('admin@sekolah.com');
       const [password, setPassword] = useState('');
 
       return (
         <div className="flex flex-col items-center justify-center min-h-screen p-4 animate-fade-in">
           <div className="w-full max-w-md bg-white dark:bg-gray-800 rounded-2xl shadow-xl overflow-hidden border border-gray-100 dark:border-gray-700">
             <div className="p-8 text-center text-white" style={{ backgroundColor: 'var(--color-primary)' }}>
-              {cmsConfig.logoUrl ? (
-                <img src={cmsConfig.logoUrl} alt="Logo" className="h-16 mx-auto mb-4 rounded bg-white p-1" />
-              ) : (
-                <ShieldCheck size={48} className="mx-auto mb-4 opacity-90" />
-              )}
-              <h1 className="text-2xl font-bold tracking-wide">{cmsConfig.appName || 'SmartAbsen'}</h1>
-              <p className="text-sm opacity-80 mt-1">Sistem Presensi Digital Terpadu</p>
+              {cmsConfig.logoUrl ? <img src={cmsConfig.logoUrl} alt="Logo" className="h-16 mx-auto mb-4 rounded bg-white p-1" /> : <ShieldCheck size={48} className="mx-auto mb-4 opacity-90" />}
+              <h1 className="text-2xl font-bold tracking-wide">{cmsConfig.appName}</h1>
+              <p className="text-sm opacity-80 mt-1">Sistem Presensi Terpadu</p>
             </div>
-
             <div className="p-6">
               <div className="flex mb-6 bg-gray-100 dark:bg-gray-700 rounded-lg p-1">
-                <button onClick={() => setTab('staff')} className={`flex-1 py-2 text-sm font-medium rounded-md transition ${tab === 'staff' ? 'bg-white dark:bg-gray-600 shadow text-[var(--color-primary)] dark:text-white' : 'text-gray-500 dark:text-gray-400'}`}>Guru & Staff</button>
-                <button onClick={() => setTab('admin')} className={`flex-1 py-2 text-sm font-medium rounded-md transition ${tab === 'admin' ? 'bg-white dark:bg-gray-600 shadow text-[var(--color-primary)] dark:text-white' : 'text-gray-500 dark:text-gray-400'}`}>Administrator</button>
+                <button onClick={() => setTab('staff')} className={`flex-1 py-2 text-sm font-medium rounded-md transition ${tab === 'staff' ? 'bg-white dark:bg-gray-600 shadow text-[var(--color-primary)] shadow-sm' : 'text-gray-500'}`}>Guru & Staff</button>
+                <button onClick={() => setTab('admin')} className={`flex-1 py-2 text-sm font-medium rounded-md transition ${tab === 'admin' ? 'bg-white dark:bg-gray-600 shadow text-[var(--color-primary)] shadow-sm' : 'text-gray-500'}`}>Administrator</button>
               </div>
 
               {tab === 'staff' ? (
                 <div className="space-y-4">
                   {registeredStaffCount === 0 && (
-                    <div className="bg-yellow-50 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300 p-3 rounded-lg text-xs flex items-start mb-4 border border-yellow-200 dark:border-yellow-800 animate-pulse">
-                      <AlertTriangle size={16} className="mr-2 flex-shrink-0 mt-0.5" />
-                      Belum ada data pegawai terdaftar. Login sebagai Admin untuk menambahkan data pegawai terlebih dahulu.
-                    </div>
+                    <div className="bg-yellow-50 text-yellow-800 p-3 rounded-lg text-xs flex items-start mb-4 border border-yellow-200"><AlertTriangle size={16} className="mr-2 flex-shrink-0 mt-0.5 text-yellow-600" /> Data guru belum ditarik dari Spreadsheet.</div>
                   )}
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">NIP / ID Pegawai</label>
-                    <input type="text" value={nip} onChange={(e) => setNip(e.target.value)} placeholder="Masukkan NIP Anda" className="w-full px-4 py-2 border dark:border-gray-600 rounded-lg focus:ring-2 focus:outline-none dark:bg-gray-700 dark:text-white transition" style={{ '--tw-ring-color': 'var(--color-primary)' }} />
-                    <p className="text-[11px] text-gray-500 mt-1">Sistem hanya mengizinkan NIP yang telah terdaftar oleh Admin.</p>
-                  </div>
-                  <button onClick={() => onLogin('staff', { nip })} disabled={registeredStaffCount === 0} className="w-full py-3 mt-4 text-white font-semibold rounded-lg shadow hover:opacity-90 disabled:opacity-50 transition transform active:scale-95" style={{ backgroundColor: 'var(--color-primary)' }}>Masuk untuk Absen</button>
+                  <div><label className="block text-sm font-medium mb-1">NIP / ID Pegawai</label><input type="text" value={nip} onChange={(e) => setNip(e.target.value)} placeholder="Masukkan NIP Anda" className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700 outline-none" /></div>
+                  <button onClick={() => onLogin('staff', { nip })} disabled={registeredStaffCount === 0 || !nip} className="w-full py-3 mt-4 text-white font-bold rounded-lg shadow hover:opacity-90 disabled:opacity-50 transition transform active:scale-95" style={{ backgroundColor: 'var(--color-primary)' }}>Masuk</button>
                 </div>
               ) : (
                 <div className="space-y-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Username Admin</label>
-                    <input type="text" value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} placeholder="admin@sekolah.com" className="w-full px-4 py-2 border dark:border-gray-600 rounded-lg focus:ring-2 focus:outline-none dark:bg-gray-700 dark:text-white" style={{ '--tw-ring-color': 'var(--color-primary)' }} />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Password</label>
-                    <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="admin123" className="w-full px-4 py-2 border dark:border-gray-600 rounded-lg focus:ring-2 focus:outline-none dark:bg-gray-700 dark:text-white" style={{ '--tw-ring-color': 'var(--color-primary)' }} />
-                  </div>
-                  <button onClick={() => onLogin('admin', { password })} className="w-full py-3 mt-4 text-white font-semibold rounded-lg shadow hover:opacity-90 transition transform active:scale-95" style={{ backgroundColor: 'var(--color-primary)' }}>Login Admin</button>
+                  <div><label className="block text-sm font-medium mb-1">Password Admin</label><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Masukkan password admin" className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700 outline-none" /></div>
+                  <button onClick={() => onLogin('admin', { password })} className="w-full py-3 mt-4 text-white font-bold rounded-lg shadow hover:opacity-90" style={{ backgroundColor: 'var(--color-primary)' }}>Login Admin</button>
                 </div>
               )}
             </div>
@@ -488,85 +402,63 @@
       );
     }
 
-    function StaffLayout({ userProfile, onLogout, currentView, setCurrentView, cmsConfig, userAuth }) {
+    // ==========================================
+    // LAYOUT GURU & STAFF
+    // ==========================================
+    function StaffLayout({ userProfile, onLogout, currentView, setCurrentView, cmsConfig }) {
       return (
         <div className="flex flex-col min-h-screen bg-gray-100 dark:bg-gray-900 pb-20">
           <div className="px-6 pt-12 pb-6 text-white rounded-b-[2.5rem] shadow-lg mb-6" style={{ backgroundColor: 'var(--color-primary)' }}>
             <div className="flex justify-between items-center">
-              <div>
-                <p className="text-sm opacity-80">Selamat Datang,</p>
-                <h2 className="text-xl font-bold">{userProfile.name}</h2>
-                <p className="text-xs opacity-80 mt-1">NIP: {userProfile.nip}</p>
-              </div>
-              <div className="bg-white/20 p-3 rounded-full backdrop-blur-sm"><User size={24} /></div>
+              <div><p className="text-sm opacity-80">Selamat Datang,</p><h2 className="text-xl font-bold">{userProfile.name}</h2><p className="text-xs opacity-80 mt-1">NIP: {userProfile.nip}</p></div>
+              <div className="bg-white/20 p-3 rounded-full"><User size={24} /></div>
             </div>
           </div>
 
           <div className="flex-1 px-4 max-w-md mx-auto w-full">
-            {currentView === 'staff_absen' && <StaffAbsen userProfile={userProfile} userAuth={userAuth} cmsConfig={cmsConfig} />}
-            {currentView === 'staff_riwayat' && <StaffRiwayat userAuth={userAuth} nip={userProfile.nip} cmsConfig={cmsConfig} />}
+            {currentView === 'staff_absen' && <StaffAbsen userProfile={userProfile} cmsConfig={cmsConfig} />}
+            {currentView === 'staff_riwayat' && <StaffRiwayat nip={userProfile.nip} cmsConfig={cmsConfig} />}
           </div>
 
-          <div className="fixed bottom-0 left-0 w-full bg-white dark:bg-gray-800 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)] border-t dark:border-gray-700 px-6 py-3 flex justify-around items-center z-40 pb-safe">
-            <button onClick={() => setCurrentView('staff_absen')} className={`flex flex-col items-center p-2 ${currentView === 'staff_absen' ? 'text-[var(--color-primary)]' : 'text-gray-400 dark:text-gray-500'}`}>
-              <Camera size={24} className={currentView === 'staff_absen' ? 'opacity-20' : ''} />
-              <span className="text-xs mt-1 font-medium">Absen</span>
-            </button>
-            <button onClick={() => setCurrentView('staff_riwayat')} className={`flex flex-col items-center p-2 ${currentView === 'staff_riwayat' ? 'text-[var(--color-primary)]' : 'text-gray-400 dark:text-gray-500'}`}>
-              <Clock size={24} className={currentView === 'staff_riwayat' ? 'opacity-20' : ''} />
-              <span className="text-xs mt-1 font-medium">Riwayat</span>
-            </button>
-            <button onClick={onLogout} className="flex flex-col items-center p-2 text-red-500 dark:text-red-400">
-              <LogOut size={24} />
-              <span className="text-xs mt-1 font-medium">Keluar</span>
-            </button>
+          <div className="fixed bottom-0 w-full bg-white dark:bg-gray-800 border-t px-6 py-3 flex justify-around z-40 pb-safe shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)]">
+            <button onClick={() => setCurrentView('staff_absen')} className="flex flex-col items-center p-2 text-gray-400 dark:text-gray-500"><Camera size={24} /><span className="text-xs mt-1 font-medium">Absen</span></button>
+            <button onClick={() => setCurrentView('staff_riwayat')} className="flex flex-col items-center p-2 text-gray-400"><Clock size={24} /><span className="text-xs mt-1 font-medium">Riwayat</span></button>
+            <button onClick={onLogout} className="flex flex-col items-center p-2 text-red-500"><LogOut size={24} /><span className="text-xs mt-1 font-medium">Keluar</span></button>
           </div>
         </div>
       );
     }
 
-    function StaffAbsen({ userProfile, userAuth, cmsConfig }) {
-      const [currentTime, setCurrentTime] = useState(new Date());
+    function StaffAbsen({ userProfile, cmsConfig }) {
+      const [time, setTime] = useState(new Date());
       const [cameraMode, setCameraMode] = useState(null); 
       
-      useEffect(() => {
-        const timer = setInterval(() => setCurrentTime(new Date()), 1000);
-        return () => clearInterval(timer);
-      }, []);
+      useEffect(() => { const timer = setInterval(() => setTime(new Date()), 1000); return () => clearInterval(timer); }, []);
 
-      const timeString = currentTime.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      const dateString = currentTime.toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+      const isGpsLockActive = cmsConfig.gpsLockActive === true || String(cmsConfig.gpsLockActive).toLowerCase() === 'true';
 
-      if (cameraMode) {
-        return <CameraInterface type={cameraMode} userProfile={userProfile} userAuth={userAuth} cmsConfig={cmsConfig} onCancel={() => setCameraMode(null)} />;
-      }
+      if (cameraMode) return <CameraInterface type={cameraMode} userProfile={userProfile} cmsConfig={cmsConfig} onCancel={() => setCameraMode(null)} />;
 
       return (
         <div className="space-y-6 animate-fade-in">
           <div className="bg-white dark:bg-gray-800 rounded-3xl p-8 text-center shadow-sm border dark:border-gray-700">
-            <h1 className="text-5xl font-black text-gray-800 dark:text-white tracking-tight mb-2">{timeString}</h1>
-            <p className="text-gray-500 dark:text-gray-400 font-medium">{dateString}</p>
+            <h1 className="text-5xl font-black tracking-tight mb-2">{time.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</h1>
+            <p className="text-gray-500 font-medium">{time.toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</p>
           </div>
-
           <div className="grid grid-cols-2 gap-4">
-            <button onClick={() => setCameraMode('Masuk')} className="bg-green-500 hover:bg-green-600 text-white rounded-2xl p-6 flex flex-col items-center justify-center shadow-lg shadow-green-500/30 transition transform active:scale-95">
-              <div className="bg-white/20 p-3 rounded-full mb-3"><Camera size={28} /></div><span className="font-bold text-lg">Absen Masuk</span>
-            </button>
-            <button onClick={() => setCameraMode('Pulang')} className="bg-red-500 hover:bg-red-600 text-white rounded-2xl p-6 flex flex-col items-center justify-center shadow-lg shadow-red-500/30 transition transform active:scale-95">
-              <div className="bg-white/20 p-3 rounded-full mb-3"><LogOut size={28} /></div><span className="font-bold text-lg">Absen Pulang</span>
-            </button>
-            <button onClick={() => setCameraMode('Izin')} className="bg-yellow-500 hover:bg-yellow-600 text-white rounded-2xl p-4 flex flex-col items-center justify-center shadow-md transition transform active:scale-95"><span className="font-semibold">Izin</span></button>
-            <button onClick={() => setCameraMode('Sakit')} className="bg-blue-500 hover:bg-blue-600 text-white rounded-2xl p-4 flex flex-col items-center justify-center shadow-md transition transform active:scale-95"><span className="font-semibold">Sakit</span></button>
+            <button onClick={() => setCameraMode('Masuk')} className="bg-green-500 text-white rounded-2xl p-6 flex flex-col items-center justify-center shadow-lg active:scale-95"><div className="bg-white/20 p-3 rounded-full mb-3"><Camera size={28} /></div><span className="font-bold text-lg">Absen Masuk</span></button>
+            <button onClick={() => setCameraMode('Pulang')} className="bg-red-500 text-white rounded-2xl p-6 flex flex-col items-center justify-center shadow-lg active:scale-95"><div className="bg-white/20 p-3 rounded-full mb-3"><LogOut size={28} /></div><span className="font-bold text-lg">Absen Pulang</span></button>
+            <button onClick={() => setCameraMode('Izin')} className="bg-yellow-500 text-white rounded-2xl p-4 shadow-md active:scale-95 font-semibold">Izin</button>
+            <button onClick={() => setCameraMode('Sakit')} className="bg-blue-500 text-white rounded-2xl p-4 shadow-md active:scale-95 font-semibold">Sakit</button>
           </div>
-
-          <div className="bg-blue-50 dark:bg-blue-900/30 border border-blue-100 dark:border-blue-800 rounded-xl p-4 flex items-start space-x-3">
-            <MapPin className="text-blue-500 flex-shrink-0 mt-0.5" size={20} />
-            <div className="text-sm text-blue-800 dark:text-blue-200 space-y-1">
-              <p>Aplikasi akan mencatat <strong>Lokasi GPS</strong> dan melakukan <strong>Verifikasi Wajah</strong> secara otomatis.</p>
-              <div className="text-xs space-y-0.5 border-t border-blue-200/50 dark:border-blue-800/50 pt-1 mt-1 opacity-90">
-                <p>• Gerbang Absen Masuk: <span className="font-bold">{cmsConfig.openTimeLimit || '06:00'} s/d {cmsConfig.lateTimeLimit || '08:00'}</span></p>
-                <p>• Minimal Jam Pulang: <span className="font-bold">Setelah {cmsConfig.earlyReturnLimit || '14:00'}</span></p>
-                {cmsConfig.gpsLockActive && <p className="text-yellow-600 dark:text-yellow-400 font-semibold">⚠️ Radius GPS: Aktif (Maks {cmsConfig.maxRadius} meter)</p>}
+          <div className="bg-blue-50 dark:bg-blue-900/30 p-4 rounded-xl flex items-start space-x-3 text-sm text-blue-800 dark:text-blue-200">
+            <MapPin className="text-blue-500 mt-0.5" size={20} />
+            <div>
+              <p>Otomatis mencatat <strong>Lokasi GPS</strong> dan <strong>Foto Wajah</strong>.</p>
+              <div className="text-xs mt-2 opacity-90 border-t border-blue-200/50 pt-2 space-y-1">
+                <p>• Gerbang Buka: {cmsConfig.openTimeLimit || '06:00'} - {cmsConfig.lateTimeLimit || '08:00'}</p>
+                <p>• Jam Pulang: Setelah {cmsConfig.earlyReturnLimit || '14:00'}</p>
+                {isGpsLockActive && <p className="text-yellow-600 font-semibold">⚠️ Kunci Radius GPS Absen: Aktif (Maks {cmsConfig.maxRadius} meter)</p>}
               </div>
             </div>
           </div>
@@ -574,9 +466,8 @@
       );
     }
 
-    function CameraInterface({ type, userProfile, userAuth, cmsConfig, onCancel }) {
-      const videoRef = useRef(null);
-      const canvasRef = useRef(null);
+    function CameraInterface({ type, userProfile, cmsConfig, onCancel }) {
+      const videoRef = useRef(null); const canvasRef = useRef(null);
       const [stream, setStream] = useState(null);
       const [status, setStatus] = useState('Membuka Kamera & GPS...');
       const [gps, setGps] = useState(null);
@@ -584,333 +475,226 @@
       const [success, setSuccess] = useState(false);
       const [currentDistance, setCurrentDistance] = useState(null);
       const [isWithinRadius, setIsWithinRadius] = useState(true);
-      const [isGateOpen, setIsGateOpen] = useState(true);
       const [keterangan, setKeterangan] = useState('');
-
       const isIzinSakit = type === 'Izin' || type === 'Sakit';
+
+      const isGpsLockActive = cmsConfig.gpsLockActive === true || String(cmsConfig.gpsLockActive).toLowerCase() === 'true';
 
       useEffect(() => {
         let activeStream = null;
         const initDevice = async () => {
           try {
-            if (type === 'Masuk' && cmsConfig.openTimeLimit) {
-              if (isBeforeTime(cmsConfig.openTimeLimit)) {
-                setIsGateOpen(false);
-                setStatus(`Absen ditolak! Gerbang absen masuk baru dibuka pukul ${cmsConfig.openTimeLimit}`);
-              }
-            }
-
-            getSafeCurrentPosition(
-              (pos) => {
+            getSafeCurrentPosition((pos) => {
                 const userLat = pos.coords.latitude;
                 const userLng = pos.coords.longitude;
                 setGps({ lat: userLat, lng: userLng });
-
-                if (cmsConfig.gpsLockActive && !isIzinSakit) {
-                  const targetLat = parseFloat(cmsConfig.targetLat || 0);
-                  const targetLng = parseFloat(cmsConfig.targetLng || 0);
-                  const maxRad = parseFloat(cmsConfig.maxRadius || 100);
-
-                  const distance = calculateDistance(userLat, userLng, targetLat, targetLng);
-                  setCurrentDistance(distance);
-
-                  if (distance > maxRad) {
-                    setIsWithinRadius(false);
-                    setStatus(`Gagal: Anda di luar radius! Jarak: ${Math.round(distance)}m (Maks: ${maxRad}m)`);
-                  } else if (type === 'Masuk' && isBeforeTime(cmsConfig.openTimeLimit)) {
-                    // Keep closed
-                  } else {
-                    setIsWithinRadius(true);
-                    setStatus('Posisikan wajah Anda dalam bingkai');
-                  }
-                } else {
-                  if (type === 'Masuk' && isBeforeTime(cmsConfig.openTimeLimit)) {
-                    // Keep closed
-                  } else {
-                    setStatus(isIzinSakit ? 'Silakan isi alasan pengajuan ketidakhadiran' : 'Posisikan wajah Anda dalam bingkai');
-                  }
-                }
+                if (isGpsLockActive && !isIzinSakit) {
+                  const dist = calculateDistance(userLat, userLng, parseFloat(cmsConfig.targetLat||0), parseFloat(cmsConfig.targetLng||0));
+                  setCurrentDistance(dist);
+                  if (dist > parseFloat(cmsConfig.maxRadius||100)) {
+                    setIsWithinRadius(false); setStatus(`Di luar radius! Jarak: ${Math.round(dist)}m`);
+                  } else setStatus('Posisikan wajah Anda');
+                } else setStatus(isIzinSakit ? 'Isi keterangan' : 'Posisikan wajah Anda');
               },
               (err) => {
-                if (cmsConfig.gpsLockActive && !isIzinSakit) {
+                if (isGpsLockActive && !isIzinSakit) {
                   setIsWithinRadius(false);
-                  setStatus(`Gagal: GPS bermasalah (${err.message}). Wajib aktifkan GPS.`);
+                  setStatus(`GPS Error: Wajib aktifkan GPS.`);
                 } else {
                   setIsWithinRadius(true); 
-                  setStatus(isIzinSakit ? 'Silakan isi alasan pengajuan ketidakhadiran' : 'Posisikan wajah Anda dalam bingkai');
+                  setStatus(isIzinSakit ? 'Isi keterangan' : 'Posisikan wajah Anda');
                 }
               }
             );
 
             if (!isIzinSakit) {
-              activeStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } } });
+              activeStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
               if (videoRef.current) videoRef.current.srcObject = activeStream;
               setStream(activeStream);
-            } else {
-              setIsWithinRadius(true); 
-              setStatus('Silakan isi alasan pengajuan ketidakhadiran');
-            }
-          } catch (err) {
-            if (!isIzinSakit) setStatus('Akses kamera ditolak atau tidak tersedia.');
-          }
+            } else setIsWithinRadius(true);
+          } catch (err) { if (!isIzinSakit) setStatus('Kamera tidak diizinkan/tersedia.'); }
         };
         initDevice();
-        return () => { if (activeStream) activeStream.getTracks().forEach(track => track.stop()); };
-      }, [cmsConfig, type, isIzinSakit]);
+        return () => { if (activeStream) activeStream.getTracks().forEach(t => t.stop()); };
+      }, [cmsConfig, type, isGpsLockActive]);
 
       const handleCapture = async () => {
-        if (isIzinSakit && !keterangan.trim()) { alert("Harap masukkan keterangan/alasan ketidakhadiran!"); return; }
-        if (type === 'Masuk' && !isGateOpen) { alert(`Mohon maaf, absensi masuk belum dibuka. Gerbang dibuka pukul ${cmsConfig.openTimeLimit}`); return; }
-        if (cmsConfig.gpsLockActive && !isWithinRadius && !isIzinSakit) { alert(`Anda berada di luar radius area sekolah (${Math.round(currentDistance)} meter dari titik koordinat).`); return; }
+        if (isIzinSakit && !keterangan.trim()) return alert("Isi alasan!");
+        if (isGpsLockActive && !isWithinRadius && !isIzinSakit) return alert(`Di luar jangkauan sekolah!`);
 
-        setIsProcessing(true);
-        setStatus(isIzinSakit ? 'Mengirim pengajuan ketidakhadiran...' : 'Memverifikasi Wajah...');
+        setIsProcessing(true); setStatus('Mengirim data...');
 
         let photoDataUrl = "";
         if (!isIzinSakit && stream && videoRef.current) {
-          const video = videoRef.current;
-          const canvas = canvasRef.current;
-          canvas.width = video.videoWidth;
-          canvas.height = video.videoHeight;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-          photoDataUrl = canvas.toDataURL('image/jpeg', 0.5);
+          const cvs = canvasRef.current;
+          cvs.width = 240; 
+          cvs.height = 180;
+          cvs.getContext('2d').drawImage(videoRef.current, 0, 0, cvs.width, cvs.height);
+          photoDataUrl = cvs.toDataURL('image/jpeg', 0.3); 
         }
 
-        setTimeout(async () => {
-          setStatus('Menyimpan data absensi...');
-          try {
-            let timingStatus = 'Tepat Waktu';
+        try {
+          const now = new Date();
+          const currentHours = String(now.getHours()).padStart(2, '0');
+          const currentMinutes = String(now.getMinutes()).padStart(2, '0');
+          const currentTimeStr = `${currentHours}:${currentMinutes}`;
 
-            if (type === 'Masuk') {
-              if (cmsConfig.lateTimeLimit) timingStatus = !isBeforeTime(cmsConfig.lateTimeLimit) ? 'Terlambat' : 'Tepat Waktu';
-            } else if (type === 'Pulang') {
-              if (cmsConfig.earlyReturnLimit) timingStatus = isBeforeTime(cmsConfig.earlyReturnLimit) ? 'Pulang Cepat' : 'Tepat Waktu';
-            } else {
-              timingStatus = keterangan.trim();
+          let timingStatus = 'Tepat Waktu';
+          let lateDurationText = '-';
+
+          if (type === 'Masuk') {
+            if (cmsConfig.lateTimeLimit) {
+              if (compareTimeStrings(currentTimeStr, cmsConfig.lateTimeLimit) > 0) {
+                lateDurationText = calculateLateDuration(cmsConfig.lateTimeLimit);
+                timingStatus = 'Terlambat';
+              }
             }
-
-            const finalStatusString = isIzinSakit ? `${type} (${keterangan})` : `${type} (${timingStatus})`;
-            const gpsStatusString = isIzinSakit 
-              ? `${gps ? `${gps.lat}, ${gps.lng}` : 'Lokasi luar area'} | Jarak: Bebas | Kunci GPS: Diabaikan`
-              : `${gps ? `${gps.lat}, ${gps.lng}` : '0,0'} | Jarak: ${currentDistance ? Math.round(currentDistance) : 0}m | Kunci GPS: ${cmsConfig.gpsLockActive ? `Aktif (${cmsConfig.maxRadius}m)` : 'Tidak Aktif'}`;
-            const systemRuleString = isIzinSakit
-              ? `${finalStatusString} [Bebas Kamera & Lokasi]`
-              : `${finalStatusString} [Buka: ${cmsConfig.openTimeLimit || '-'} | Terlambat: ${cmsConfig.lateTimeLimit || '-'} | Min Pulang: ${cmsConfig.earlyReturnLimit || '-'}]`;
-
-            // Kirim ke Firestore (Hanya jika SDK terhubung aktif ke internet)
-            if (isFirebaseActive && userAuth) {
-              await db.collection(`artifacts/${appId}/public/data/attendance_logs`).add({
-                userId: userAuth.uid, NIP: userProfile.nip, Name: userProfile.name, Type: type,
-                LateStatus: isIzinSakit ? keterangan : timingStatus, Timestamp: new Date().toISOString(),
-                Location: gps || { lat: 0, lng: 0 }, DistanceFromTarget: currentDistance ? Math.round(currentDistance) : 0,
-                PhotoBase64: isIzinSakit ? "" : photoDataUrl
-              });
-            } else {
-              // Mode Simulasi Offline (Simpan di LocalStorage)
-              const cachedLogs = localStorage.getItem('absen_logs') ? JSON.parse(localStorage.getItem('absen_logs')) : [];
-              cachedLogs.push({
-                id: 'LOG-' + Date.now(), nip: userProfile.nip, name: userProfile.name, type: type,
-                lateStatus: isIzinSakit ? keterangan : timingStatus, timestamp: new Date().toISOString(),
-                location: gps || { lat: 0, lng: 0 }, distanceFromTarget: currentDistance ? Math.round(currentDistance) : 0,
-                photoBase64: isIzinSakit ? "" : photoDataUrl
-              });
-              localStorage.setItem('absen_logs', JSON.stringify(cachedLogs));
+          } else if (type === 'Pulang') {
+            if (cmsConfig.earlyReturnLimit) {
+              if (compareTimeStrings(currentTimeStr, cmsConfig.earlyReturnLimit) < 0) {
+                timingStatus = 'Pulang Cepat';
+              }
             }
-
-            // Kirim data ke Google Sheets via Apps Script Web App
-            if (cmsConfig.scriptUrl) {
-              setStatus('Kirim ke Google Spreadsheet...');
-              await fetch(cmsConfig.scriptUrl, {
-                method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' },
-                body: JSON.stringify({
-                  action: type === 'Masuk' ? 'absen_masuk' : (type === 'Pulang' ? 'absen_pulang' : (type === 'Izin' ? 'izin' : 'sakit')),
-                  data: { nip: userProfile.nip, nama: userProfile.name, tanggal: new Date().toLocaleDateString('id-ID'), jam: new Date().toLocaleTimeString('id-ID'), status: systemRuleString, lokasi: gpsStatusString, fotoUrl: isIzinSakit ? "Bebas Foto" : photoDataUrl }
-                })
-              });
-            }
-            
-            setSuccess(true); setStatus('Pengajuan Berhasil!');
-            if (stream) stream.getTracks().forEach(track => track.stop());
-            setTimeout(() => { onCancel(); }, 2000);
-          } catch (error) {
-            setStatus('Gagal menyimpan ke server.'); setIsProcessing(false);
+          } else {
+            timingStatus = keterangan.trim();
           }
-        }, 1500);
+
+          const finalStatusString = isIzinSakit ? `${type} (${keterangan})` : `${type} (${timingStatus}${lateDurationText !== '-' ? ' - Telat ' + lateDurationText : ''})`;
+          const gpsStatusString = isIzinSakit ? `${gps ? `${gps.lat}, ${gps.lng}` : '0,0'} | Jarak: Bebas` : `${gps ? `${gps.lat}, ${gps.lng}` : '0,0'} | Jarak: ${Math.round(currentDistance||0)}m`;
+
+          if (cmsConfig.scriptUrl) {
+            await fetch(cmsConfig.scriptUrl, {
+              method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' },
+              body: JSON.stringify({
+                action: type === 'Masuk' ? 'absen_masuk' : (type === 'Pulang' ? 'absen_pulang' : (type === 'Izin' ? 'izin' : 'sakit')),
+                data: { 
+                  nip: userProfile.nip, 
+                  nama: userProfile.name, 
+                  tanggal: new Date().toLocaleDateString('id-ID'), 
+                  jam: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }), 
+                  status: finalStatusString, 
+                  keterlambatan: lateDurationText,
+                  jarakMeter: currentDistance ? Math.round(currentDistance) : 0,
+                  lokasiGPS: gps || { lat: 0, lng: 0 },
+                  fotoUrl: isIzinSakit ? "" : photoDataUrl 
+                }
+              })
+            });
+          }
+          setSuccess(true); setStatus('Berhasil!');
+          if (stream) stream.getTracks().forEach(t => t.stop());
+          setTimeout(() => onCancel(), 2000);
+        } catch (e) { setStatus('Gagal kirim ke server!'); setIsProcessing(false); }
       };
 
       return (
-        <div className="fixed inset-0 z-50 bg-black flex flex-col">
-          <div className="p-4 flex justify-between items-center text-white bg-gradient-to-b from-black/80 to-transparent absolute top-0 w-full z-10">
-            <button onClick={onCancel} className="p-2 rounded-full bg-white/10 hover:bg-white/20"><X size={24} /></button>
+        <div className="fixed inset-0 z-50 bg-black flex flex-col animate-fade-in">
+          <div className="p-4 flex justify-between text-white absolute top-0 w-full z-10 bg-gradient-to-b from-black/80 to-transparent">
+            <button onClick={onCancel} className="p-2 bg-white/10 rounded-full hover:bg-white/20 transition"><X size={24}/></button>
             <span className="font-semibold text-lg">Absen {type}</span><div className="w-10"></div>
           </div>
-          <div className="flex-1 relative bg-black flex items-center justify-center overflow-hidden">
+          <div className="flex-1 relative flex items-center justify-center overflow-hidden">
             {!success ? (
               <>
                 {isIzinSakit ? (
-                  <div className="absolute inset-0 bg-gray-950 flex flex-col justify-center p-6 text-white z-20">
-                    <div className="max-w-sm w-full mx-auto space-y-6">
-                      <div className="text-center space-y-2">
-                        <div className="mx-auto w-16 h-16 rounded-full bg-yellow-500/20 flex items-center justify-center text-yellow-500"><Clock size={32} /></div>
-                        <h3 className="text-2xl font-bold">Form Pengajuan {type}</h3>
-                        <p className="text-sm text-gray-400">Silakan isi keterangan ketidakhadiran Anda.</p>
-                      </div>
-                      <div className="space-y-2">
-                        <textarea rows={4} value={keterangan} onChange={(e) => setKeterangan(e.target.value)} placeholder={`Contoh: Mohon izin karena sedang demam tinggi...`} className="w-full px-4 py-3 bg-gray-900 border border-gray-800 rounded-xl focus:ring-2 focus:ring-[var(--color-primary)] text-white" disabled={isProcessing}/>
-                      </div>
-                      {isProcessing && <div className="text-center text-sm text-gray-400">{status}</div>}
-                      <button onClick={handleCapture} disabled={isProcessing || !keterangan.trim()} className="w-full py-3 bg-[var(--color-primary)] text-white font-bold rounded-xl disabled:opacity-50 transition transform active:scale-95">Kirim Permohonan</button>
-                    </div>
+                  <div className="w-full max-w-sm px-6 text-white space-y-4 z-20">
+                    <div className="text-center"><div className="w-16 h-16 bg-yellow-500/20 text-yellow-500 rounded-full flex items-center justify-center mx-auto mb-2"><Clock size={32}/></div><h3 className="font-bold text-xl">Form {type}</h3></div>
+                    <textarea value={keterangan} onChange={e=>setKeterangan(e.target.value)} rows="4" className="w-full p-4 rounded-xl bg-gray-900 border border-gray-700 outline-none text-sm focus:ring-2 focus:ring-[var(--color-primary)]" placeholder="Tuliskan keterangan/alasan secara detail..."></textarea>
+                    {isProcessing && <div className="text-center text-sm text-gray-400">{status}</div>}
+                    <button onClick={handleCapture} disabled={isProcessing||!keterangan} className="w-full py-3 bg-[var(--color-primary)] font-bold rounded-xl disabled:opacity-50 transition transform active:scale-95">Kirim Permohonan</button>
                   </div>
                 ) : (
                   <>
-                    <video ref={videoRef} autoPlay playsInline muted className={`min-w-full min-h-full object-cover ${isProcessing || (cmsConfig.gpsLockActive && !isWithinRadius) || !isGateOpen ? 'opacity-50 blur-sm' : ''} transition-all`} />
-                    <div className={`absolute inset-0 border-[6px] border-dashed rounded-[3rem] m-8 z-10 ${!isGateOpen || (cmsConfig.gpsLockActive && !isWithinRadius) ? 'border-red-500' : 'border-white/30'}`}></div>
-                    {type === 'Masuk' && !isGateOpen && !isProcessing && (
-                      <div className="absolute inset-0 bg-red-950/90 flex flex-col items-center justify-center text-center p-6 text-white z-20">
-                        <Clock size={64} className="text-red-500 mb-4 animate-pulse" />
-                        <h3 className="text-xl font-bold mb-2">Gerbang Absen Belum Dibuka</h3>
-                        <p className="text-sm opacity-90">Dibuka Pukul {cmsConfig.openTimeLimit || '06:00'}</p>
+                    <video ref={videoRef} autoPlay playsInline muted className={`min-w-full min-h-full object-cover ${isProcessing||(isGpsLockActive && !isWithinRadius) ? 'opacity-30' : ''}`} />
+                    <div className={`absolute inset-0 border-4 m-8 rounded-[3rem] ${(isGpsLockActive && !isWithinRadius)?'border-red-500':'border-white/30 border-dashed'}`}></div>
+                    
+                    {/* INDIKATOR LOADING/ERROR TANDA SERU GEOFENCING */}
+                    {(isGpsLockActive && !isWithinRadius) && !isProcessing && (
+                      <div className="absolute text-center text-white z-20 p-6 bg-black/60 rounded-3xl backdrop-blur-md max-w-xs border border-red-500/30 animate-fade-in shadow-2xl">
+                        <AlertTriangle size={64} className="text-red-500 mx-auto mb-4 animate-bounce" />
+                        <h3 className="font-bold text-xl mb-1 text-red-400">Akses Terkunci</h3>
+                        <p className="text-sm opacity-90 text-gray-200">Anda berada di luar jangkauan area koordinat sekolah yang terdaftar.</p>
                       </div>
                     )}
-                    {isGateOpen && cmsConfig.gpsLockActive && !isWithinRadius && !isProcessing && (
-                      <div className="absolute inset-0 bg-red-950/80 flex flex-col items-center justify-center text-center p-6 text-white z-20">
-                        <AlertTriangle size={64} className="text-red-500 mb-4 animate-bounce" />
-                        <h3 className="text-xl font-bold mb-2">Akses Dikunci</h3>
-                        <p className="text-sm opacity-95">Anda di luar wilayah sekolah. Jarak: {currentDistance ? Math.round(currentDistance) : '?'}m (Max: {cmsConfig.maxRadius}m)</p>
+                    {isProcessing && (
+                      <div className="absolute z-20 text-white text-center bg-black/60 p-6 rounded-2xl backdrop-blur-md">
+                        <div className="animate-spin rounded-full h-12 w-12 border-4 border-white border-t-[var(--color-primary)] mx-auto mb-3"></div>
+                        <p className="text-sm font-semibold">{status}</p>
                       </div>
                     )}
-                    {isProcessing && <div className="absolute inset-0 flex flex-col items-center justify-center text-white z-20"><div className="animate-spin rounded-full h-16 w-16 border-t-4 border-b-4 border-white mb-4"></div><p className="font-medium px-4 py-2 bg-black/50 rounded-full">{status}</p></div>}
                   </>
                 )}
               </>
-            ) : (
-              <div className="flex flex-col items-center justify-center text-white animate-bounce"><CheckCircle size={80} className="text-green-400 mb-4" /><h2 className="text-2xl font-bold">Berhasil!</h2></div>
-            )}
+            ) : (<div className="text-white text-center animate-bounce"><CheckCircle size={80} className="text-green-400 mx-auto mb-4"/><h2 className="font-bold text-2xl">Berhasil!</h2></div>)}
           </div>
-          <canvas ref={canvasRef} style={{ display: 'none' }}></canvas>
+          <canvas ref={canvasRef} className="hidden"></canvas>
           {!success && !isIzinSakit && (
-            <div className="bg-black pb-safe pt-6 pb-10 flex flex-col items-center z-10">
-               {!isProcessing && (
-                 <>
-                    <div className="text-white/80 text-sm mb-6 bg-white/10 px-4 py-1.5 rounded-full flex items-center">
-                      <MapPin size={14} className="mr-2" />
-                      {gps ? <span>GPS Terdeteksi {cmsConfig.gpsLockActive && currentDistance !== null && `• Jarak: ${Math.round(currentDistance)}m`}</span> : "Mencari GPS..."}
-                    </div>
-                    <button onClick={handleCapture} disabled={!stream || isProcessing || (cmsConfig.gpsLockActive && !isWithinRadius) || (type === 'Masuk' && !isGateOpen)} className="h-20 w-20 rounded-full border-4 border-white flex items-center justify-center hover:bg-white/20 transition active:scale-95 disabled:opacity-30">
-                      <div className={`h-16 w-16 rounded-full ${(!isGateOpen || (cmsConfig.gpsLockActive && !isWithinRadius)) ? 'bg-red-600' : 'bg-white'}`}></div>
-                    </button>
-                 </>
-               )}
+            <div className="bg-black pb-safe pt-6 pb-10 flex flex-col items-center">
+              {!isProcessing && (
+                <>
+                  <div className="text-white/80 text-xs mb-4 bg-white/10 px-4 py-1.5 rounded-full flex"><MapPin size={12} className="mr-1"/> {gps ? `GPS Aktif ${isGpsLockActive && currentDistance !== null ? `(Jarak: ${Math.round(currentDistance)}m)` : ''}` : 'Mencari GPS...'}</div>
+                  <button onClick={handleCapture} disabled={!stream || isProcessing || (isGpsLockActive && !isWithinRadius)} className={`h-16 w-16 rounded-full transition-all ${(isGpsLockActive && !isWithinRadius) ? 'bg-red-600' : 'bg-white'}`}></button>
+                </>
+              )}
             </div>
           )}
         </div>
       );
     }
 
-    function StaffRiwayat({ userAuth, nip, cmsConfig }) {
+    function StaffRiwayat({ nip, cmsConfig }) {
       const [logs, setLogs] = useState([]);
       const [loading, setLoading] = useState(true);
 
       useEffect(() => {
         const fetchRiwayat = async () => {
-          // --- KONDISI UTAMA: MEMBACA RIWAYAT DARI SPREADSHEET (MENGAMBIL DATA DARI SPREADSHEET) ---
-          if (cmsConfig.scriptUrl) {
-            try {
-              const res = await requestSpreadsheet(cmsConfig.scriptUrl, 'get_riwayat', { nip: nip });
-              if (res && res.status === 'success' && Array.isArray(res.data)) {
-                const mappedLogs = res.data.map(log => {
-                  let lat = 0;
-                  let lng = 0;
-                  if (log.lokasi && log.lokasi.includes(',')) {
-                    const coordsPart = log.lokasi.split('|')[0].trim();
-                    const parts = coordsPart.split(',');
-                    lat = parseFloat(parts[0]) || 0;
-                    lng = parseFloat(parts[1]) || 0;
-                  }
-                  return {
-                    id: log.id,
-                    nip: log.nip,
-                    name: log.nama,
-                    type: log.status && log.status.includes('Masuk') ? 'Masuk' : (log.status && log.status.includes('Pulang') ? 'Pulang' : (log.status && log.status.includes('Izin') ? 'Izin' : 'Sakit')),
-                    lateStatus: log.status,
-                    timestamp: log.tanggal + "T" + log.jam,
-                    location: { lat, lng },
-                    distanceFromTarget: log.lokasi && log.lokasi.includes('Jarak:') ? log.lokasi.split('Jarak:')[1].trim().split('m')[0] : 0,
-                    photoBase64: log.fotoUrl && log.fotoUrl.includes('data:image') ? log.fotoUrl : ""
-                  };
-                });
-                setLogs(mappedLogs);
-                setLoading(false);
-                return;
+          if (!cmsConfig.scriptUrl) { setLoading(false); return; }
+          const res = await requestSpreadsheet(cmsConfig.scriptUrl, 'get_riwayat', { nip: nip });
+          if (res && res.status === 'success' && Array.isArray(res.data)) {
+            const safeLogs = res.data.map((l, i) => {
+              let dist = l.jarakMeter || 0;
+              
+              // Pembersih formula IMAGE jika ditarik kembali ke riwayat guru agar foto tampil visual di HP guru
+              let photoVal = String(l.fotoUrl || '');
+              if (photoVal.indexOf('=IMAGE("') === 0) {
+                photoVal = photoVal.replace('=IMAGE("', '').replace('")', '');
               }
-            } catch (err) {
-              console.warn("Gagal fetch riwayat dari Sheets, fallback ke DB lokal.", err);
-            }
-          }
 
-          // Fallback Firestore
-          if (isFirebaseActive && userAuth) {
-            const unsubscribe = db.collection(`artifacts/${appId}/public/data/attendance_logs`)
-              .onSnapshot((snapshot) => {
-                const data = [];
-                snapshot.forEach(doc => {
-                  const docData = doc.data();
-                  const mapNip = docData.nip || docData.NIP;
-                  if (mapNip === nip) {
-                    data.push({
-                      id: doc.id,
-                      nip: mapNip,
-                      name: docData.name || docData.Name,
-                      type: docData.type || docData.Type,
-                      lateStatus: docData.lateStatus || docData.LateStatus,
-                      timestamp: docData.timestamp || docData.Timestamp,
-                      distanceFromTarget: docData.distanceFromTarget || docData.DistanceFromTarget,
-                      photoBase64: docData.photoBase64 || docData.PhotoBase64,
-                      location: docData.location || { lat: 0, lng: 0 }
-                    });
-                  }
-                });
-                data.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-                setLogs(data); 
-                setLoading(false);
-              }, () => setLoading(false));
-            return () => unsubscribe();
-          } else {
-            // Mode Offline LocalStorage Fallback
-            const cachedLogs = localStorage.getItem('absen_logs') ? JSON.parse(localStorage.getItem('absen_logs')) : [];
-            const filtered = cachedLogs.filter(log => log.nip === nip);
-            filtered.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-            setLogs(filtered);
-            setLoading(false);
+              return { id: l.id || i, type: l.type || 'Masuk', statusDetil: l.statusDetil || '-', keterlambatan: l.keterlambatan || '-', waktu: l.waktu || '-', photoBase64: photoVal.includes('data:') || photoVal.includes('http') ? photoVal : '', dist };
+            });
+            setLogs(safeLogs);
           }
+          setLoading(false);
         };
-
         fetchRiwayat();
-      }, [userAuth, nip, cmsConfig.scriptUrl]);
+      }, [nip, cmsConfig.scriptUrl]);
 
       return (
-        <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border dark:border-gray-700 p-4 min-h-[400px]">
-          <h3 className="font-bold text-lg mb-4 flex items-center border-b dark:border-gray-700 pb-2"><Clock className="mr-2 text-[var(--color-primary)]" size={20} />Riwayat Kehadiran</h3>
+        <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border p-4 min-h-[400px] dark:border-gray-700">
+          <h3 className="font-bold mb-4 flex items-center border-b pb-2 dark:border-gray-700"><Clock className="mr-2 text-[var(--color-primary)]" size={20} />Riwayat Absen</h3>
           {loading ? (
-            <div className="animate-pulse space-y-4">{[1,2,3].map(i => <div key={i} className="h-16 bg-gray-100 dark:bg-gray-700 rounded-xl"></div>)}</div>
-          ) : logs.length === 0 ? (
-            <div className="text-center py-10 text-gray-400"><FileSpreadsheet size={48} className="mx-auto mb-2 opacity-50" /><p>Belum ada data absensi</p></div>
-          ) : (
-            <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-2">
+             <div className="flex flex-col items-center justify-center py-20 text-gray-400">
+               <div className="animate-spin rounded-full h-8 w-8 border-4 border-gray-200 border-t-[var(--color-primary)] mb-2"></div>
+               <p className="text-xs">Memuat Riwayat Absen...</p>
+             </div>
+          ) : logs.length === 0 ? <p className="text-center text-gray-400 py-10">Belum ada riwayat</p> : (
+            <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
               {logs.map(log => {
-                const date = new Date(log.timestamp);
                 return (
-                  <div key={log.id} className="flex items-center p-3 rounded-xl border dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 animate-fade-in">
-                    <div className={`w-12 h-12 rounded-lg flex items-center justify-center mr-4 text-white font-bold ${log.type === 'Masuk' ? 'bg-green-500' : log.type === 'Pulang' ? 'bg-red-500' : log.type === 'Izin' ? 'bg-yellow-500' : 'bg-blue-500'}`}>{log.type ? log.type.charAt(0) : 'A'}</div>
-                    <div className="flex-1">
-                      <h4 className="font-semibold text-gray-800 dark:text-gray-100">{log.type} {log.lateStatus && log.lateStatus !== '-' && `(${log.lateStatus})`}</h4>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">{isNaN(date.getTime()) ? "Sinkronisasi Sheets" : date.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })} • {isNaN(date.getTime()) ? "" : date.toLocaleTimeString('id-ID', {hour: '2-digit', minute:'2-digit'})}{log.distanceFromTarget ? ` • Jarak: ${log.distanceFromTarget}m` : ''}</p>
+                  <div key={log.id} className="flex items-center justify-between p-3 rounded-xl border bg-gray-50 dark:bg-gray-800/50 dark:border-gray-700">
+                    <div className="flex items-center">
+                      <div className={`w-10 h-10 rounded flex items-center justify-center mr-3 text-white font-bold ${log.type === 'Masuk' ? 'bg-green-500' : log.type === 'Pulang' ? 'bg-red-500' : (log.type === 'Izin' ? 'bg-yellow-500' : 'bg-blue-500')}`}>{log.type ? log.type.charAt(0) : 'A'}</div>
+                      <div className="flex-1 text-sm">
+                        <h4 className="font-semibold">{log.type} {log.keterlambatan && log.keterlambatan !== '-' && <span className="text-red-500 text-xs ml-1">({log.keterlambatan === 'Terlambat' ? 'Telat' : log.keterlambatan})</span>}</h4>
+                        <p className="text-xs text-gray-500">{log.waktu}</p>
+                        <p className="text-[11px] font-medium text-gray-600 dark:text-gray-400">{log.statusDetil}</p>
+                      </div>
                     </div>
-                    {log.photoBase64 && <img src={log.photoBase64} alt="Selfie" className="w-10 h-10 rounded-md object-cover border" />}
+                    {log.photoBase64 && (
+                      <img src={log.photoBase64} alt="Selfie" className="w-12 h-12 object-cover rounded-lg border ml-3 flex-shrink-0 dark:border-gray-600 shadow-sm" />
+                    )}
                   </div>
-                )
+                );
               })}
             </div>
           )}
@@ -918,66 +702,31 @@
       );
     }
 
-    function AdminLayout({ userProfile, onLogout, currentView, setCurrentView, cmsConfig, setCmsConfig, userAuth, registeredStaff, setRegisteredStaff, setLocalStaff, isSyncing, onManualSync }) {
+    function AdminLayout({ userProfile, onLogout, currentView, setCurrentView, cmsConfig, setCmsConfig, registeredStaff, setRegisteredStaff, isSyncing, onManualSync }) {
       const [sidebarOpen, setSidebarOpen] = useState(false);
-      const menuItems = [
-        { id: 'admin_dash', icon: <LayoutDashboard size={20} />, label: 'Dashboard Rekap' },
-        { id: 'admin_staff', icon: <Users size={20} />, label: 'Data Pegawai' },
-        { id: 'admin_cms', icon: <Settings size={20} />, label: 'CMS Tampilan Web' },
-      ];
-
       return (
         <div className="flex h-screen bg-gray-100 dark:bg-gray-900 overflow-hidden">
           {sidebarOpen && <div className="fixed inset-0 bg-black/50 z-40 md:hidden" onClick={() => setSidebarOpen(false)} />}
-          <aside className={`fixed md:static inset-y-0 left-0 w-64 bg-white dark:bg-gray-800 border-r dark:border-gray-700 z-50 transform transition-transform duration-300 flex flex-col ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}>
-            <div className="p-6 border-b dark:border-gray-700 flex justify-between items-center">
-              <h2 className="text-xl font-bold text-[var(--color-primary)] flex items-center"><ShieldCheck className="mr-2" /> Admin Panel</h2>
-              <button className="md:hidden text-gray-500" onClick={() => setSidebarOpen(false)}><X size={20} /></button>
-            </div>
-            
-            {/* Status Koneksi Google Sheets & Tombol Sinkronisasi Manual */}
-            {cmsConfig.scriptUrl && (
-              <div className="mx-4 my-2 p-3 bg-green-50 dark:bg-green-950/20 rounded-xl border border-green-200 dark:border-green-900/30 flex flex-col space-y-2">
-                <div className="flex items-center text-xs text-green-800 dark:text-green-300 font-semibold">
-                  <span className="w-2.5 h-2.5 rounded-full bg-green-500 mr-2 animate-ping"></span>
-                  Koneksi Google Sheets Aktif
+          <aside className={`fixed md:static inset-y-0 left-0 w-64 bg-white dark:bg-gray-800 border-r dark:border-gray-700 z-50 transform transition-transform md:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'} flex flex-col`}>
+            <div className="p-6 border-b dark:border-gray-700"><h2 className="text-xl font-bold text-[var(--color-primary)]">Admin Panel</h2></div>
+            <div className="flex-1 overflow-y-auto py-4 px-3 space-y-1">
+              {cmsConfig.scriptUrl && (
+                <div className="mb-4 p-3 bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-900 rounded-lg">
+                  <div className="flex items-center text-xs text-green-800 dark:text-green-300 font-bold mb-2"><span className="w-2 h-2 rounded-full bg-green-500 mr-2 animate-pulse"></span> Google Sheets Terhubung</div>
+                  <button onClick={onManualSync} disabled={isSyncing} className="w-full py-1.5 bg-green-600 text-white rounded text-xs font-bold disabled:opacity-50 flex items-center justify-center"><RefreshCw size={12} className={`mr-1.5 ${isSyncing?'animate-spin':''}`} /> {isSyncing ? "Mensinkronkan..." : "Sinkron Data"}</button>
                 </div>
-                <button 
-                  onClick={onManualSync}
-                  disabled={isSyncing}
-                  className="w-full py-1.5 px-3 bg-green-600 hover:bg-green-700 text-white font-bold rounded-lg text-[11px] transition flex items-center justify-center disabled:opacity-50"
-                >
-                  <RefreshCw size={12} className={`mr-1.5 ${isSyncing ? 'animate-spin' : ''}`} />
-                  {isSyncing ? "Mensinkronkan..." : "Sinkronkan Spreadsheet"}
-                </button>
-              </div>
-            )}
-
-            <div className="flex-1 overflow-y-auto py-4">
-              <ul className="space-y-1 px-3">
-                {menuItems.map(item => (
-                  <li key={item.id}>
-                    <button onClick={() => { setCurrentView(item.id); setSidebarOpen(false); }} className={`w-full flex items-center px-4 py-3 rounded-xl transition ${currentView === item.id ? 'bg-[var(--color-primary)] text-white shadow-md' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'}`}>
-                      <span className="mr-3">{item.icon}</span><span className="font-medium text-sm">{item.label}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              )}
+              {[{id:'admin_dash', icon:<LayoutDashboard size={18}/>, label:'Dashboard'}, {id:'admin_staff', icon:<Users size={18}/>, label:'Data Pegawai'}, {id:'admin_cms', icon:<Settings size={18}/>, label:'Pengaturan Utama'}].map(item => (
+                <button key={item.id} onClick={() => { setCurrentView(item.id); setSidebarOpen(false); }} className={`w-full flex items-center px-4 py-3 rounded-lg text-sm transition ${currentView===item.id ? 'bg-[var(--color-primary)] text-white shadow' : 'hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300'}`}><span className="mr-3">{item.icon}</span>{item.label}</button>
+              ))}
             </div>
-            <div className="p-4 border-t dark:border-gray-700 space-y-2">
-              <button onClick={onLogout} className="w-full flex items-center justify-center px-4 py-2.5 text-sm font-semibold text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-gray-700 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700/50 transition"><ArrowLeft size={16} className="mr-2" /> Kembali ke Login</button>
-            </div>
+            <div className="p-4 border-t dark:border-gray-700"><button onClick={onLogout} className="w-full flex items-center justify-center py-2 text-sm text-gray-700 bg-gray-100 dark:bg-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition"><LogOut size={16} className="mr-2"/> Keluar</button></div>
           </aside>
           <div className="flex-1 flex flex-col h-screen overflow-hidden">
-            <header className="bg-white dark:bg-gray-800 border-b dark:border-gray-700 px-4 md:px-8 py-4 flex items-center justify-between">
-              <div className="flex items-center space-x-3">
-                <button className="md:hidden mr-1 text-gray-600 dark:text-gray-300" onClick={() => setSidebarOpen(true)}><Menu size={24} /></button>
-                <h1 className="text-lg font-bold text-gray-800 dark:text-gray-100">{menuItems.find(m => m.id === currentView)?.label}</h1>
-              </div>
-            </header>
+            <header className="bg-white border-b px-4 py-4 flex items-center md:hidden dark:bg-gray-800 dark:border-gray-700"><button onClick={()=>setSidebarOpen(true)} className="text-gray-600 dark:text-gray-300"><Menu/></button></header>
             <main className="flex-1 overflow-y-auto p-4 md:p-8">
-              {currentView === 'admin_dash' && <AdminDashboard userAuth={userAuth} registeredStaff={registeredStaff} cmsConfig={cmsConfig} />}
-              {currentView === 'admin_staff' && <AdminStaff userAuth={userAuth} registeredStaff={registeredStaff} setRegisteredStaff={setRegisteredStaff} setLocalStaff={setLocalStaff} cmsConfig={cmsConfig} />}
+              {currentView === 'admin_dash' && <AdminDashboard registeredStaff={registeredStaff} cmsConfig={cmsConfig} />}
+              {currentView === 'admin_staff' && <AdminStaff registeredStaff={registeredStaff} setRegisteredStaff={setRegisteredStaff} cmsConfig={cmsConfig} />}
               {currentView === 'admin_cms' && <AdminCMS cmsConfig={cmsConfig} setCmsConfig={setCmsConfig} />}
             </main>
           </div>
@@ -985,91 +734,151 @@
       );
     }
 
-    function AdminStaff({ userAuth, registeredStaff, setRegisteredStaff, setLocalStaff, cmsConfig }) {
+    function AdminStaff({ registeredStaff, setRegisteredStaff, cmsConfig }) {
       const [showForm, setShowForm] = useState(false);
       const [formData, setFormData] = useState({ nip: '', nama: '', gender: 'Laki-laki', jabatan: 'Guru' });
-      const [isSaving, setIsSaving] = useState(false);
+      const [editingStaff, setEditingStaff] = useState(null);
 
-      const handleDeleteStaff = async (id) => {
-        if(confirm("Yakin ingin menghapus pegawai ini?")) {
-          if (isFirebaseActive) {
-            try { await db.doc(`artifacts/${appId}/public/data/staff_list/${id}`).delete(); } catch (e) { console.error(e); }
-          } else {
-            // Mode Offline LocalStorage Fallback
-            const list = registeredStaff.filter(s => s.id !== id);
-            setRegisteredStaff(list);
-            setLocalStaff(list);
-            localStorage.setItem('absen_staff_list', JSON.stringify(list));
+      const handleSave = async (e) => {
+        e.preventDefault();
+        if(!formData.nip || !formData.nama) return;
+        const newStaff = { id: Date.now(), ...formData };
+        setRegisteredStaff([...registeredStaff, newStaff]);
+        localStorage.setItem('absen_staff_list', JSON.stringify([...registeredStaff, newStaff]));
+        if(cmsConfig.scriptUrl) {
+          fetch(cmsConfig.scriptUrl, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'tambah_guru', data: { nip: formData.nip, nama: formData.nama, jabatan: formData.jabatan, noHp: formData.gender, password: '-', fotoProfil: '-' }})});
+        }
+        setShowForm(false); setFormData({ nip: '', nama: '', gender: 'Laki-laki', jabatan: 'Guru' });
+      };
+
+      // === PERBAIKAN: Hubungkan fungsi Hapus di Dashboard Admin ke Google Spreadsheet ===
+      const handleDelete = async (id, nip) => {
+        if(confirm("Hapus pegawai ini? Mereka tidak akan bisa melakukan absensi lagi.")) {
+          // Update lokal UI dlu biar instan respon
+          const list = registeredStaff.filter(s => s.id !== id);
+          setRegisteredStaff(list); 
+          localStorage.setItem('absen_staff_list', JSON.stringify(list));
+
+          // Kirim sinyal hapus ke Google Sheets API
+          if (cmsConfig.scriptUrl) {
+            try {
+              await fetch(cmsConfig.scriptUrl, {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: { 'Content-Type': 'text/plain' },
+                body: JSON.stringify({
+                  action: 'hapus_guru',
+                  data: { nip: nip }
+                })
+              });
+              alert("Pegawai berhasil dihapus dari Spreadsheet!");
+            } catch (e) {
+              console.error("Gagal menghapus dari Spreadsheet:", e);
+            }
           }
         }
       };
 
-      const handleSaveStaff = async (e) => {
+      const handleSaveEditStaff = async (e) => {
         e.preventDefault();
-        if(!formData.nip || !formData.nama) return alert("NIP dan Nama wajib diisi!");
-        setIsSaving(true);
-        try {
-          const newDoc = { nip: formData.nip, nama: formData.nama, gender: formData.gender, jabatan: formData.jabatan, createdAt: new Date().toISOString() };
-          
-          if (isFirebaseActive) {
-            await db.collection(`artifacts/${appId}/public/data/staff_list`).add(newDoc);
-          } else {
-            const list = [...registeredStaff, { id: 'LOCAL-' + Date.now(), ...newDoc }];
-            setRegisteredStaff(list);
-            setLocalStaff(list);
-            localStorage.setItem('absen_staff_list', JSON.stringify(list));
-          }
+        if(!editingStaff.nip || !editingStaff.nama) return alert("NIP dan Nama wajib diisi!");
+        const updatedList = registeredStaff.map(s => s.id === editingStaff.id ? editingStaff : s);
+        setRegisteredStaff(updatedList);
+        localStorage.setItem('absen_staff_list', JSON.stringify(updatedList));
 
-          if (cmsConfig.scriptUrl) {
-            await fetch(cmsConfig.scriptUrl, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'tambah_guru', data: { nip: formData.nip, nama: formData.nama, jabatan: formData.jabatan, noHp: formData.gender, password: '-', fotoProfil: '-' } }) });
-          }
-
-          alert("Pegawai ditambahkan!"); setShowForm(false); setFormData({ nip: '', nama: '', gender: 'Laki-laki', jabatan: 'Guru' });
-        } catch (err) { alert("Error menyimpan data."); } finally { setIsSaving(false); }
+        if(cmsConfig.scriptUrl) {
+          fetch(cmsConfig.scriptUrl, { 
+            method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, 
+            body: JSON.stringify({ action: 'edit_guru', data: { id: editingStaff.id, nipLama: editingStaff.nip, nip: editingStaff.nip, nama: editingStaff.nama, jabatan: editingStaff.jabatan, noHp: editingStaff.gender, password: '-', fotoProfil: '-' }})
+          });
+        }
+        
+        setEditingStaff(null);
+        alert("Data Pegawai berhasil diperbarui di aplikasi!");
       };
 
       return (
-        <div className="space-y-6 max-w-6xl mx-auto animate-fade-in">
-          <div className="flex flex-col sm:flex-row justify-between items-center bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border dark:border-gray-700">
-            <div><h2 className="text-xl font-bold text-gray-800 dark:text-white flex items-center"><UserCheck className="mr-2 text-blue-500" /> Database Pegawai Terdaftar</h2></div>
-            <button onClick={() => setShowForm(true)} className="mt-4 sm:mt-0 flex items-center bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-lg text-sm font-medium transition"><UserPlus size={18} className="mr-2" /> Tambah Pegawai</button>
-          </div>
-          <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border dark:border-gray-700 overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse min-w-[600px]">
-                <thead><tr className="bg-gray-50 dark:bg-gray-700/50 text-gray-600 dark:text-gray-300 text-sm"><th className="p-4">NIP / ID</th><th className="p-4">Nama Lengkap</th><th className="p-4">Jenis Kelamin</th><th className="p-4">Jabatan</th><th className="p-4 text-center">Aksi</th></tr></thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-gray-700 text-sm">
-                  {registeredStaff.length === 0 ? <tr><td colSpan="5" className="p-8 text-center text-gray-500">Belum ada pegawai.</td></tr> : registeredStaff.map(staff => (
-                    <tr key={staff.id} className="hover:bg-gray-50 dark:hover:bg-gray-800/50 transition">
-                      <td className="p-4 font-mono text-gray-600 dark:text-gray-400">{staff.nip}</td><td className="p-4 font-semibold text-gray-800 dark:text-gray-200">{staff.nama}</td><td className="p-4">{staff.gender}</td><td className="p-4"><span className="px-2 py-1 bg-gray-100 dark:bg-gray-700 rounded text-xs font-medium">{staff.jabatan}</span></td>
-                      <td className="p-4 text-center"><button onClick={() => handleDeleteStaff(staff.id)} className="text-red-500 hover:text-red-700 p-2 transition rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20"><Trash2 size={16} /></button></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+        <div className="space-y-6 max-w-5xl mx-auto animate-fade-in">
+          <div className="flex justify-between items-center bg-white p-6 rounded-2xl shadow-sm border dark:border-gray-700"><h2 className="text-xl font-bold flex items-center"><UserCheck className="mr-2 text-blue-500"/> Data Pegawai</h2><button onClick={()=>setShowForm(true)} className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-bold flex items-center shadow"><UserPlus size={16} className="mr-2"/> Tambah</button></div>
+          <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border dark:border-gray-700 overflow-hidden overflow-x-auto">
+            <table className="w-full text-left text-sm whitespace-nowrap">
+              <thead className="bg-gray-50 border-b text-gray-600 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-300"><tr><th className="p-4">NIP</th><th className="p-4">Nama</th><th className="p-4">Kelamin</th><th className="p-4">Jabatan</th><th className="p-4 text-center">Aksi</th></tr></thead>
+              <tbody>
+                {registeredStaff.length === 0 ? <tr><td colSpan="5" className="p-8 text-center text-gray-500">Kosong.</td></tr> : registeredStaff.map(s => (
+                  <tr key={s.id} className="border-b dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/50">
+                    <td className="p-4 font-mono">{s.nip}</td>
+                    <td className="p-4 font-bold">{s.nama}</td>
+                    <td className="p-4">{s.gender}</td>
+                    <td className="p-4"><span className="px-2 py-1 bg-gray-100 dark:bg-gray-700 rounded text-xs font-medium">{s.jabatan}</span></td>
+                    <td className="p-4 text-center">
+                      <div className="flex justify-center space-x-3">
+                        <button onClick={() => setEditingStaff(s)} className="text-blue-500 hover:text-blue-700 transition" title="Edit Pegawai"><Edit size={16} /></button>
+                        {/* PERBAIKAN UTAMA: Teruskan parameter s.id dan s.nip ke fungsi handleDelete */}
+                        <button onClick={()=>handleDelete(s.id, s.nip)} className="text-red-500 hover:text-red-700 transition" title="Hapus Pegawai"><Trash2 size={16}/></button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
           {showForm && (
-            <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-              <form onSubmit={handleSaveStaff} className="bg-white dark:bg-gray-800 w-full max-w-md rounded-2xl shadow-xl overflow-hidden animate-fade-in">
-                <div className="px-6 py-4 border-b dark:border-gray-700 flex justify-between items-center"><h3 className="font-bold text-gray-800 dark:text-white flex items-center"><UserPlus className="mr-2 text-blue-500" size={18}/> Tambah Pegawai Baru</h3><button type="button" onClick={() => setShowForm(false)} className="text-gray-500"><X size={20}/></button></div>
-                <div className="p-6 space-y-4">
-                  <div><label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">NIP</label><input required type="text" value={formData.nip} onChange={e => setFormData({...formData, nip: e.target.value})} className="w-full px-3 py-2 border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white" /></div>
-                  <div><label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Nama</label><input required type="text" value={formData.nama} onChange={e => setFormData({...formData, nama: e.target.value})} className="w-full px-3 py-2 border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white" /></div>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div><label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Kelamin</label><select value={formData.gender} onChange={e => setFormData({...formData, gender: e.target.value})} className="w-full px-3 py-2 border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white"><option value="Laki-laki">Laki-laki</option><option value="Perempuan">Perempuan</option></select></div>
-                    <div><label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Jabatan</label><select value={formData.jabatan} onChange={e => setFormData({...formData, jabatan: e.target.value})} className="w-full px-3 py-2 border dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white"><option value="Kepala Sekolah">Kepala Sekolah</option><option value="Guru">Guru</option><option value="Staff">Staff</option><option value="Satpam">Satpam</option><option value="Penjaga Sekolah">Penjaga Sekolah</option><option value="Pengurus">Pengurus</option><option value="Lainnya">Lainnya</option></select></div>
+            <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 animate-fade-in">
+              <form onSubmit={handleSave} className="bg-white dark:bg-gray-800 w-full max-w-sm rounded-2xl p-6 shadow-2xl">
+                <h3 className="font-bold mb-4 text-lg">Tambah Pegawai</h3>
+                <div className="space-y-3">
+                  <input required placeholder="NIP" value={formData.nip} onChange={e=>setFormData({...formData, nip:e.target.value})} className="w-full p-2 border rounded dark:bg-gray-700 dark:border-gray-600 outline-none" />
+                  <input required placeholder="Nama" value={formData.nama} onChange={e=>setFormData({...formData, nama:e.target.value})} className="w-full p-2 border rounded dark:bg-gray-700 dark:border-gray-600 outline-none" />
+                  <select value={formData.gender} onChange={e=>setFormData({...formData, gender:e.target.value})} className="w-full p-2 border rounded dark:bg-gray-700 dark:border-gray-600 outline-none"><option>Laki-laki</option><option>Perempuan</option></select>
+                  <select value={formData.jabatan} onChange={e=>setFormData({...formData, jabatan:e.target.value})} className="w-full p-2 border rounded dark:bg-gray-700 dark:border-gray-600 outline-none">
+                    <option>Kepala Sekolah</option><option>Guru</option><option>Staff</option><option>Satpam</option><option>Penjaga Sekolah</option><option>Pengurus</option><option>Lainnya</option>
+                  </select>
+                  <div className="flex gap-2 mt-4"><button type="button" onClick={()=>setShowForm(false)} className="flex-1 p-2 bg-gray-100 dark:bg-gray-700 rounded font-bold">Batal</button><button type="submit" className="flex-1 p-2 bg-blue-600 text-white rounded font-bold">Simpan</button></div>
+                </div>
+              </form>
+            </div>
+          )}
+
+          {editingStaff && (
+            <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 animate-fade-in">
+              <form onSubmit={handleSaveEditStaff} className="bg-white dark:bg-gray-800 w-full max-w-sm rounded-2xl p-6 shadow-xl animate-fade-in">
+                <h3 className="font-bold mb-4 flex items-center"><Edit className="mr-2 text-blue-500" size={18}/> Edit Data Pegawai</h3>
+                <div className="space-y-3">
+                  <div>
+                    <label className="text-xs font-bold text-gray-500">NIP / ID</label>
+                    <input required placeholder="NIP" value={editingStaff.nip} onChange={e=>setEditingStaff({...editingStaff, nip:e.target.value})} className="w-full p-2 border rounded outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:border-gray-600 font-mono" />
                   </div>
-                  <div className="pt-4 flex space-x-3"><button type="button" onClick={() => setShowForm(false)} className="flex-1 py-2 bg-gray-100 dark:bg-gray-700 rounded-lg">Batal</button><button type="submit" disabled={isSaving} className="flex-1 py-2 bg-blue-600 text-white rounded-lg disabled:opacity-50">{isSaving ? "Menyimpan..." : "Simpan"}</button></div>
+                  <div>
+                    <label className="text-xs font-bold text-gray-500">Nama Lengkap</label>
+                    <input required placeholder="Nama" value={editingStaff.nama} onChange={e=>setEditingStaff({...editingStaff, nama:e.target.value})} className="w-full p-2 border rounded outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:border-gray-600" />
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="text-xs font-bold text-gray-500">Kelamin</label>
+                      <select value={editingStaff.gender} onChange={e=>setEditingStaff({...editingStaff, gender:e.target.value})} className="w-full p-2 border rounded outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:border-gray-600">
+                        <option>Laki-laki</option><option>Perempuan</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="text-xs font-bold text-gray-500">Jabatan</label>
+                      <select value={editingStaff.jabatan} onChange={e=>setEditingStaff({...editingStaff, jabatan:e.target.value})} className="w-full p-2 border rounded outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:border-gray-600">
+                        <option>Kepala Sekolah</option><option>Guru</option><option>Staff</option><option>Satpam</option><option>Penjaga Sekolah</option><option>Pengurus</option><option>Lainnya</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div className="flex gap-2 mt-4">
+                    <button type="button" onClick={()=>setEditingStaff(null)} className="flex-1 p-2 bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:text-white rounded font-bold transition">Batal</button>
+                    <button type="submit" className="flex-1 p-2 bg-blue-600 hover:bg-blue-700 text-white rounded font-bold transition">Simpan Edit</button>
+                  </div>
                 </div>
               </form>
             </div>
           )}
         </div>
-      );
+      )
     }
 
-    function AdminDashboard({ userAuth, registeredStaff, cmsConfig }) {
+    function AdminDashboard({ registeredStaff, cmsConfig }) {
       const [allLogs, setAllLogs] = useState([]);
       const [loading, setLoading] = useState(true);
       const [selectedMonth, setSelectedMonth] = useState('all');
@@ -1077,262 +886,363 @@
       const [deleteConfirmId, setDeleteConfirmId] = useState(null);
 
       useEffect(() => {
-        const fetchRiwayatLogs = async () => {
-          // --- KONDISI UTAMA: AMBIL DATA RIWAYAT SEMUA ORANG DARI SPREADSHEET SCRIPT ---
-          if (cmsConfig.scriptUrl) {
-            try {
-              const res = await requestSpreadsheet(cmsConfig.scriptUrl, 'get_riwayat');
-              if (res && res.status === 'success' && Array.isArray(res.data)) {
-                const mappedLogs = res.data.map(log => {
-                  let lat = 0;
-                  let lng = 0;
-                  if (log.lokasi && log.lokasi.includes(',')) {
-                    const coordsPart = log.lokasi.split('|')[0].trim();
-                    const parts = coordsPart.split(',');
-                    lat = parseFloat(parts[0]) || 0;
-                    lng = parseFloat(parts[1]) || 0;
-                  }
-                  return {
-                    id: log.id,
-                    nip: log.nip,
-                    name: log.nama,
-                    type: log.status && log.status.includes('Masuk') ? 'Masuk' : (log.status && log.status.includes('Pulang') ? 'Pulang' : (log.status && log.status.includes('Izin') ? 'Izin' : 'Sakit')),
-                    lateStatus: log.status,
-                    timestamp: log.tanggal + "T" + log.jam,
-                    location: { lat, lng },
-                    distanceFromTarget: log.lokasi && log.lokasi.includes('Jarak:') ? log.lokasi.split('Jarak:')[1].trim().split('m')[0] : 0,
-                    photoBase64: log.fotoUrl && log.fotoUrl.includes('data:image') ? log.fotoUrl : ""
-                  };
-                });
-                setAllLogs(mappedLogs);
-                setLoading(false);
-                return;
+        const fetchAll = async () => {
+          if (!cmsConfig.scriptUrl) { setLoading(false); return; }
+          const res = await requestSpreadsheet(cmsConfig.scriptUrl, 'get_riwayat');
+          if (res && res.status === 'success' && Array.isArray(res.data)) {
+            const mapped = res.data.map((l, i) => {
+              // Pembersih formula IMAGE jika ditarik kembali ke dashboard agar render img tag berhasil
+              let photoVal = String(l.fotoUrl || '');
+              if (photoVal.indexOf('=IMAGE("') === 0) {
+                photoVal = photoVal.replace('=IMAGE("', '').replace('")', '');
               }
-            } catch (err) {
-              console.warn("Gagal fetch semua riwayat dari Sheets, fallback ke DB lokal.", err);
-            }
-          }
 
-          if (isFirebaseActive && userAuth) {
-            const unsubscribe = db.collection(`artifacts/${appId}/public/data/attendance_logs`)
-              .onSnapshot((snapshot) => {
-                const data = []; snapshot.forEach(doc => {
-                  const docData = doc.data();
-                  data.push({
-                    id: doc.id,
-                    nip: docData.nip || docData.NIP,
-                    name: docData.name || docData.Name,
-                    type: docData.type || docData.Type,
-                    lateStatus: docData.lateStatus || docData.LateStatus,
-                    timestamp: docData.timestamp || docData.Timestamp,
-                    distanceFromTarget: docData.distanceFromTarget || docData.DistanceFromTarget,
-                    photoBase64: docData.photoBase64 || docData.PhotoBase64,
-                    location: docData.location || { lat: 0, lng: 0 }
-                  });
-                });
-                data.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-                setAllLogs(data); setLoading(false);
-              });
-            return () => unsubscribe();
-          } else {
-            // Mode Offline LocalStorage Fallback
-            const cachedLogs = localStorage.getItem('absen_logs') ? JSON.parse(localStorage.getItem('absen_logs')) : [];
-            setAllLogs(cachedLogs);
-            setLoading(false);
+              return { 
+                id: l.id||i, 
+                nip: l.nip, 
+                name: l.nama, 
+                type: l.type, 
+                statusDetil: l.statusDetil, 
+                keterlambatan: l.keterlambatan || '-', 
+                jarakMeter: l.jarakMeter || 0, 
+                waktu: l.waktu, 
+                lat: l.lat || 0, 
+                lng: l.lng || 0, 
+                photoBase64: photoVal.includes('http') || photoVal.includes('data:') ? photoVal : "" 
+              };
+            });
+            setAllLogs(mapped);
           }
+          setLoading(false);
         };
-
-        fetchRiwayatLogs();
-      }, [userAuth, cmsConfig.scriptUrl]);
+        fetchAll();
+      }, [cmsConfig.scriptUrl]);
 
       const totalPegawai = registeredStaff.length;
       const totalLaki = registeredStaff.filter(s => s.gender === 'Laki-laki').length;
       const totalPerempuan = registeredStaff.filter(s => s.gender === 'Perempuan').length;
 
-      const filteredLogs = allLogs.filter(log => selectedMonth === 'all' ? true : (new Date(log.timestamp).getMonth() + 1).toString().padStart(2, '0') === selectedMonth);
-      const today = new Date().toLocaleDateString('id-ID');
-      const todayLogs = allLogs.filter(l => new Date(l.timestamp).toLocaleDateString('id-ID') === today);
+      const filteredLogs = allLogs.filter(log => {
+        if (selectedMonth === 'all') return true;
+        // Parsing aman dari string gabungan waktu (dd/mm/yyyy hh:mm:ss)
+        var parts = log.waktu.split(" ");
+        if (parts.length > 0) {
+          var dateParts = parts[0].split("/");
+          if (dateParts.length === 3) {
+            return dateParts[1] === selectedMonth;
+          }
+        }
+        return false;
+      });
+
+      // --- PERBAIKAN SINKRONISASI REKAPITULASI HARI INI SECARA AKURAT ---
+      const nowObject = new Date();
+      const currentDayStr = String(nowObject.getDate());
+      const currentMonthStr = String(nowObject.getMonth() + 1);
+      const currentYearStr = String(nowObject.getFullYear());
+      
+      // === DEFINISIKAN ULANG VARIABEL YANG ERROR ===
+      const todayISOString = nowObject.toLocaleDateString('id-ID'); // Format: "dd/mm/yyyy"
+
+      const todayLogs = allLogs.filter(l => {
+        if (!l.waktu) return false;
+        var logDateOnly = l.waktu.split(" ")[0]; // Mengambil bagian "dd/mm/yyyy"
+        var parts = logDateOnly.split("/");
+        if (parts.length === 3) {
+          var logDay = String(parseInt(parts[0], 10));
+          var logMonth = String(parseInt(parts[1], 10));
+          var logYear = String(parseInt(parts[2], 10));
+          return currentDayStr === logDay && currentMonthStr === logMonth && currentYearStr === logYear;
+        }
+        return false;
+      });
+      
       const totalMasuk = todayLogs.filter(l => l.type === 'Masuk').length;
-      const totalTepatWaktu = todayLogs.filter(l => l.type === 'Masuk' && l.lateStatus === 'Tepat Waktu').length;
-      const totalTerlambat = todayLogs.filter(l => l.type === 'Masuk' && l.lateStatus === 'Terlambat').length;
+      
+      // PERBAIKAN: "Tepat Waktu" HANYA diambil dari absensi jenis "Masuk" (Bukan dari log absen Pulang)
+      const totalTepatWaktu = todayLogs.filter(l => l.type === 'Masuk' && (l.statusDetil || '').indexOf('Tepat Waktu') === 0).length;
+      const totalTerlambat = todayLogs.filter(l => l.type === 'Masuk' && (l.statusDetil || '').indexOf('Terlambat') === 0).length;
+      
+      // PERBAIKAN: Menghubungkan log tipe "Izin" & "Sakit" secara realtime dari Spreadsheet
       const totalIzin = todayLogs.filter(l => l.type === 'Izin').length;
       const totalSakit = todayLogs.filter(l => l.type === 'Sakit').length;
 
       const handleExportCSV = () => {
-        let csvContent = "data:text/csv;charset=utf-8,ID,NIP,Nama,Tipe,Status Detil,Jarak (m),Waktu,Lokasi (Lat,Lng)\n";
+        let csvContent = "data:text/csv;charset=utf-8,Nama,Tipe,Status Detil,Keterlambatan,Jarak (m),Waktu,Lokasi (Lat,Lng),Link_Foto\n";
         filteredLogs.forEach(row => {
-          const date = new Date(row.timestamp).toLocaleString('id-ID');
-          const loc = row.location ? `"${row.location.lat}, ${row.location.lng}"` : '"-"';
-          csvContent += `${row.id},${row.nip},"${row.name}",${row.type},${row.lateStatus || '-'},${row.distanceFromTarget ? `${row.distanceFromTarget}m` : '-'},"${date}",${loc}\n`;
+          csvContent += `"${row.name}",${row.type},"${row.statusDetil}","${row.keterlambatan}",${row.jarakMeter},"${row.waktu}","${row.lat},${row.lng}","${row.photoBase64}"\n`;
         });
         const link = document.createElement("a"); link.href = encodeURI(csvContent); link.download = `Rekap_Absensi_${selectedMonth === 'all' ? 'Semua' : selectedMonth}.csv`;
         document.body.appendChild(link); link.click(); document.body.removeChild(link);
       };
 
       const handleDeleteLog = async (logId) => {
-        if (isFirebaseActive) {
-          try { await db.doc(`artifacts/${appId}/public/data/attendance_logs/${logId}`).delete(); setDeleteConfirmId(null); } catch (error) { console.error(error); }
-        } else {
-          // Mode Offline LocalStorage Fallback
+        if (confirm("Hapus data absensi ini di layar? (Note: Karena Anda menggunakan Spreadsheet, Anda juga harus menghapusnya manual di Google Sheets agar terhapus permanen)")) {
           const list = allLogs.filter(l => l.id !== logId);
           setAllLogs(list);
-          localStorage.setItem('absen_logs', JSON.stringify(list));
           setDeleteConfirmId(null);
         }
       };
 
       const handleSaveEdit = async () => {
         if(!editingLog) return;
-        if (isFirebaseActive) {
-          try { await db.doc(`artifacts/${appId}/public/data/attendance_logs/${editingLog.id}`).update({ type: editingLog.type, lateStatus: editingLog.lateStatus }); setEditingLog(null); } catch (error) { console.error(error); }
-        } else {
-          // Mode Offline LocalStorage Fallback
-          const list = allLogs.map(l => l.id === editingLog.id ? editingLog : l);
-          setAllLogs(list);
-          localStorage.setItem('absen_logs', JSON.stringify(list));
-          setEditingLog(null);
-        }
+        const list = allLogs.map(l => l.id === editingLog.id ? editingLog : l);
+        setAllLogs(list);
+        setEditingLog(null);
+        alert("Perubahan disimpan sementara di layar. Anda wajib mengubahnya juga di Google Sheets agar permanen.");
       };
 
       return (
-        <div className="space-y-6 max-w-6xl mx-auto pb-12 animate-fade-in">
+        <div className="space-y-6 max-w-6xl mx-auto animate-fade-in pb-12">
+          {/* STATS DATABASE PEGAWAI */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="bg-gradient-to-br from-blue-500 to-blue-600 p-5 rounded-2xl shadow-md text-white flex justify-between items-center"><div><p className="text-blue-100 text-sm font-medium">Total Pegawai Terdaftar</p><h3 className="text-3xl font-bold mt-1">{totalPegawai}</h3></div><Users size={36} className="opacity-50" /></div>
-            <div className="bg-white dark:bg-gray-800 p-5 rounded-2xl shadow-sm border dark:border-gray-700 flex justify-between items-center"><div><p className="text-gray-500 text-sm font-medium">Laki-laki</p><h3 className="text-3xl font-bold">{totalLaki}</h3></div><div className="bg-blue-100 p-3 rounded-full text-blue-500"><User size={24} /></div></div>
-            <div className="bg-white dark:bg-gray-800 p-5 rounded-2xl shadow-sm border dark:border-gray-700 flex justify-between items-center"><div><p className="text-gray-500 text-sm font-medium">Perempuan</p><h3 className="text-3xl font-bold">{totalPerempuan}</h3></div><div className="bg-pink-100 p-3 rounded-full text-pink-500"><User size={24} /></div></div>
+            <div className="bg-white dark:bg-gray-800 p-5 rounded-2xl shadow-sm border dark:border-gray-700 flex justify-between items-center"><div><p className="text-gray-500 dark:text-gray-400 text-sm font-medium">Laki-laki</p><h3 className="text-3xl font-bold text-gray-800 dark:text-white mt-1">{totalLaki}</h3></div><div className="bg-blue-100 dark:bg-blue-900/30 p-3 rounded-full text-blue-500"><User size={24} /></div></div>
+            <div className="bg-white dark:bg-gray-800 p-5 rounded-2xl shadow-sm border dark:border-gray-700 flex justify-between items-center"><div><p className="text-gray-500 dark:text-gray-400 text-sm font-medium">Perempuan</p><h3 className="text-3xl font-bold text-gray-800 dark:text-white mt-1">{totalPerempuan}</h3></div><div className="bg-pink-100 dark:bg-pink-900/30 p-3 rounded-full text-pink-500"><User size={24} /></div></div>
           </div>
 
-          <h3 className="text-lg font-bold text-gray-800 dark:text-white pt-2 border-t dark:border-gray-700">Rekapitulasi Hari Ini</h3>
+          {/* STATS HARI INI */}
+          <h3 className="text-lg font-bold text-gray-800 dark:text-white pt-2 border-t dark:border-gray-700">Rekapitulasi Hari Ini ({todayLogs.length > 0 ? todayISOString : "Belum Ada Presensi Hari Ini"})</h3>
           <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-            <div className="bg-white dark:bg-gray-800 p-4 rounded-2xl shadow-sm border dark:border-gray-700 flex items-center"><div className="bg-blue-100 p-2.5 rounded-xl mr-3 text-blue-600"><Users size={20} /></div><div><p className="text-[10px] text-gray-500 font-medium uppercase">Hadir (Masuk)</p><h3 className="text-xl font-bold text-gray-800 dark:text-white">{totalMasuk}</h3></div></div>
-            <div className="bg-white dark:bg-gray-800 p-4 rounded-2xl shadow-sm border dark:border-gray-700 flex items-center"><div className="bg-green-100 p-2.5 rounded-xl mr-3 text-green-600"><CheckCircle size={20} /></div><div><p className="text-[10px] text-gray-500 font-medium uppercase">Tepat Waktu</p><h3 className="text-xl font-bold text-gray-800 dark:text-white">{totalTepatWaktu}</h3></div></div>
-            <div className="bg-white dark:bg-gray-800 p-4 rounded-2xl shadow-sm border dark:border-gray-700 flex items-center"><div className="bg-red-100 p-2.5 rounded-xl mr-3 text-red-600"><AlertTriangle size={20} /></div><div><p className="text-[10px] text-gray-500 font-medium uppercase">Terlambat</p><h3 className="text-xl font-bold text-gray-800 dark:text-white">{totalTerlambat}</h3></div></div>
-            <div className="bg-white dark:bg-gray-800 p-4 rounded-2xl shadow-sm border dark:border-gray-700 flex items-center"><div className="bg-yellow-100 p-2.5 rounded-xl mr-3 text-yellow-600"><Clock size={20} /></div><div><p className="text-[10px] text-gray-500 font-medium uppercase">Izin</p><h3 className="text-xl font-bold text-gray-800 dark:text-white">{totalIzin}</h3></div></div>
-            <div className="bg-white dark:bg-gray-800 p-4 rounded-2xl shadow-sm border dark:border-gray-700 flex items-center"><div className="bg-purple-100 p-2.5 rounded-xl mr-3 text-purple-600"><FileSpreadsheet size={20} /></div><div><p className="text-[10px] text-gray-500 font-medium uppercase">Sakit</p><h3 className="text-xl font-bold text-gray-800 dark:text-white">{totalSakit}</h3></div></div>
+            <div className="bg-white dark:bg-gray-800 p-4 rounded-2xl shadow-sm border dark:border-gray-700 flex items-center"><div className="bg-blue-100 p-2.5 rounded-xl mr-3 text-blue-600"><Users size={20} /></div><div><p className="text-[10px] text-gray-500 font-medium uppercase tracking-wider">Hadir (Masuk)</p><h3 className="text-xl font-bold text-gray-800 dark:text-white">{totalMasuk}</h3></div></div>
+            <div className="bg-white dark:bg-gray-800 p-4 rounded-2xl shadow-sm border dark:border-gray-700 flex items-center"><div className="bg-green-100 p-2.5 rounded-xl mr-3 text-green-600"><CheckCircle size={20} /></div><div><p className="text-[10px] text-gray-500 font-medium uppercase tracking-wider">Tepat Waktu</p><h3 className="text-xl font-bold text-gray-800 dark:text-white">{totalTepatWaktu}</h3></div></div>
+            <div className="bg-white dark:bg-gray-800 p-4 rounded-2xl shadow-sm border dark:border-gray-700 flex items-center"><div className="bg-red-100 p-2.5 rounded-xl mr-3 text-red-600"><AlertTriangle size={20} /></div><div><p className="text-[10px] text-gray-500 font-medium uppercase tracking-wider">Terlambat</p><h3 className="text-xl font-bold text-gray-800 dark:text-white">{totalTerlambat}</h3></div></div>
+            <div className="bg-white dark:bg-gray-800 p-4 rounded-2xl shadow-sm border dark:border-gray-700 flex items-center"><div className="bg-yellow-100 p-2.5 rounded-xl mr-3 text-yellow-600"><Clock size={20} /></div><div><p className="text-[10px] text-gray-500 font-medium uppercase tracking-wider">Izin</p><h3 className="text-xl font-bold text-gray-800 dark:text-white">{totalIzin}</h3></div></div>
+            <div className="bg-white dark:bg-gray-800 p-4 rounded-2xl shadow-sm border dark:border-gray-700 flex items-center">
+              <div className="bg-purple-100 p-2.5 rounded-xl mr-3 text-purple-600"><FileSpreadsheet size={20} /></div>
+              <div><p className="text-[10px] text-gray-500 font-medium uppercase tracking-wider">Sakit</p><h3 className="text-xl font-bold text-gray-800 dark:text-white">{totalSakit}</h3></div>
+            </div>
           </div>
 
+          {/* TABEL LOG (SINKRON KOLOM DI GAMBAR USER) */}
           <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border dark:border-gray-700 overflow-hidden">
             <div className="p-6 border-b dark:border-gray-700 flex flex-col md:flex-row justify-between items-center space-y-4 md:space-y-0">
-              <div><h3 className="text-lg font-bold text-gray-800 dark:text-white">Log Absensi</h3><p className="text-sm text-gray-500 mt-1">Ditampilkan: <span className="font-bold">{filteredLogs.length} data</span></p></div>
+              <div><h3 className="text-lg font-bold text-gray-800 dark:text-white">Log Absensi (Spreadsheet)</h3><p className="text-sm text-gray-500 mt-1">Ditampilkan: <span className="font-bold">{filteredLogs.length} data</span></p></div>
               <div className="flex flex-wrap items-center gap-3">
                 <select value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)} className="bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-sm rounded-lg px-3 py-2 outline-none dark:text-white">
                   <option value="all">Semua Bulan</option>
                   {[...Array(12)].map((_,i) => <option key={i} value={String(i+1).padStart(2,'0')}>{new Date(0, i).toLocaleString('id-ID',{month:'long'})}</option>)}
                 </select>
-                <button onClick={handleExportCSV} className="flex items-center bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition shadow-sm"><Download size={16} className="mr-2" /> Export</button>
+                <button onClick={handleExportCSV} className="flex items-center bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition shadow-sm"><Download size={16} className="mr-2" /> Export Excel/CSV</button>
               </div>
             </div>
             
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse min-w-[900px]">
-                <thead><tr className="bg-gray-50 dark:bg-gray-700/50 text-gray-600 dark:text-gray-300 text-sm"><th className="p-4">Pegawai</th><th className="p-4">Tipe</th><th className="p-4">Status / Aturan</th><th className="p-4">Waktu Log</th><th className="p-4">Lokasi</th><th className="p-4 text-center">Foto</th><th className="p-4 text-center">Aksi</th></tr></thead>
+              <table className="w-full text-left border-collapse min-w-[1000px]">
+                <thead>
+                  <tr className="bg-gray-50 dark:bg-gray-700/50 text-gray-600 dark:text-gray-300 text-sm">
+                    <th className="p-4">Nama</th>
+                    <th className="p-4">Tipe</th>
+                    <th className="p-4">Status Rinci</th>
+                    <th className="p-4">Keterlambatan</th>
+                    <th className="p-4">Jarak (m)</th>
+                    <th className="p-4">Waktu</th>
+                    <th className="p-4">Lokasi (Lat)</th>
+                    <th className="p-4">Lng</th>
+                    <th className="p-4 text-center">Link_Foto</th>
+                    <th className="p-4 text-center">Aksi</th>
+                  </tr>
+                </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-gray-700 text-sm">
-                  {loading ? <tr><td colSpan="7" className="p-8 text-center text-gray-500">Memuat data...</td></tr> : filteredLogs.length === 0 ? <tr><td colSpan="7" className="p-8 text-center text-gray-500">Belum ada data</td></tr> : filteredLogs.map(log => (
-                    <tr key={log.id} className="hover:bg-gray-50 dark:hover:bg-gray-800/50 transition group">
-                      <td className="p-4"><p className="font-semibold">{log.name}</p><p className="text-xs text-gray-500">NIP: {log.nip}</p></td>
-                      <td className="p-4"><span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${log.type === 'Masuk' ? 'bg-green-100 text-green-700' : log.type === 'Pulang' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'}`}>{log.type}</span></td>
-                      <td className="p-4"><span className={`px-2 py-0.5 rounded text-xs font-bold block max-w-xs break-words ${log.lateStatus === 'Terlambat' || log.lateStatus === 'Pulang Cepat' ? 'bg-red-100 text-red-700' : log.type === 'Izin' || log.type === 'Sakit' ? 'bg-yellow-100 text-yellow-700' : 'bg-green-100 text-green-700'}`}>{log.lateStatus || 'Tepat Waktu'}</span></td>
-                      <td className="p-4 text-gray-600">{isNaN(new Date(log.timestamp).getTime()) ? "Spreadsheet Sync" : new Date(log.timestamp).toLocaleString('id-ID', {day: '2-digit', month:'short', hour:'2-digit', minute:'2-digit'})}</td>
-                      <td className="p-4">
-                        {log.location && log.location.lat !== 0 ? (
-                          <a href={`https://www.google.com/maps?q=${log.location.lat},${log.location.lng}`} target="_blank" rel="noreferrer" className="text-blue-500 flex items-center text-xs">
-                            <MapPin size={12} className="mr-1" /> Map {log.distanceFromTarget ? `(${log.distanceFromTarget}m)` : ''}
+                  {loading ? (
+                     <tr>
+                       <td colSpan="10" className="p-8 text-center text-gray-500">
+                         <div className="flex items-center justify-center space-x-2">
+                           <div className="animate-spin rounded-full h-5 w-5 border-2 border-gray-300 border-t-[var(--color-primary)]"></div>
+                           <span>Membaca Database Google Sheets...</span>
+                         </div>
+                       </td>
+                     </tr>
+                  ) : filteredLogs.length === 0 ? <tr><td colSpan="10" className="p-8 text-center text-gray-500">Kosong</td></tr> : filteredLogs.map(l => {
+                    return (
+                    <tr key={l.id} className="border-b dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/50 group">
+                      <td className="p-3"><p className="font-bold">{l.name}</p><p className="text-xs text-gray-500">{l.nip}</p></td>
+                      <td className="p-3"><span className="px-2 py-1 bg-gray-100 dark:bg-gray-700 rounded text-xs font-bold">{l.type}</span></td>
+                      <td className="p-3"><span className="text-xs text-gray-600 dark:text-gray-400 truncate max-w-[150px] block" title={l.statusDetil}>{l.statusDetil}</span></td>
+                      <td className="p-3"><span className="text-xs font-bold text-red-600">{l.keterlambatan}</span></td>
+                      <td className="p-3 text-xs">{l.jarakMeter}m</td>
+                      <td className="p-3 text-xs">{l.waktu}</td>
+                      <td className="p-3 text-xs">{l.lat}</td>
+                      <td className="p-3 text-xs">{l.lng}</td>
+                      <td className="p-3 text-center">
+                        {l.photoBase64 ? (
+                          <a href={l.photoBase64} target="_blank" rel="noreferrer" title="Buka Gambar Asli">
+                            <img src={l.photoBase64} alt="Selfie" className="w-10 h-10 object-cover rounded-lg mx-auto border dark:border-gray-600 hover:scale-110 transition shadow-sm" />
                           </a>
-                        ) : (
-                          <span className="text-xs text-gray-500 truncate max-w-[150px] inline-block">{log.lateStatus && log.lateStatus.includes("Bebas") ? "Luar Jangkauan (Izin/Sakit)" : "-"}</span>
-                        )}
+                        ) : <div className="w-10 h-10 bg-gray-200 dark:bg-gray-700 rounded mx-auto flex items-center justify-center text-gray-400"><ImageIcon size={14} /></div>}
                       </td>
-                      <td className="p-4 text-center">{log.photoBase64 ? <img src={log.photoBase64} alt="Selfie" className="w-10 h-10 object-cover rounded shadow-sm mx-auto border" /> : <div className="w-10 h-10 bg-gray-200 dark:bg-gray-700 rounded mx-auto flex items-center justify-center text-gray-400"><ImageIcon size={16} /></div>}</td>
-                      <td className="p-4 text-center">
-                        {deleteConfirmId === log.id ? (
-                          <div className="flex flex-col items-center space-y-1"><span className="text-[10px] text-red-500 font-bold">Yakin hapus?</span><div className="flex space-x-2"><button onClick={() => handleDeleteLog(log.id)} className="text-white bg-red-500 px-2 py-0.5 rounded text-[10px]">Ya</button><button onClick={() => setDeleteConfirmId(null)} className="text-gray-600 bg-gray-200 px-2 py-0.5 rounded text-[10px]">Batal</button></div></div>
+                      <td className="p-3 text-center">
+                        {deleteConfirmId === l.id ? (
+                          <div className="flex flex-col items-center space-y-1"><span className="text-[10px] text-red-500 font-bold">Yakin?</span><div className="flex space-x-2"><button onClick={() => handleDeleteLog(l.id)} className="bg-red-500 text-white px-2 py-0.5 rounded text-[10px]">Ya</button><button onClick={() => setDeleteConfirmId(null)} className="bg-gray-200 px-2 py-0.5 rounded text-[10px]">Batal</button></div></div>
                         ) : (
-                          <div className="flex justify-center space-x-3 opacity-0 group-hover:opacity-100"><button onClick={() => setEditingLog(log)} className="text-blue-500"><Edit size={18} /></button><button onClick={() => setDeleteConfirmId(log.id)} className="text-red-500"><Trash2 size={18} /></button></div>
+                          <div className="flex justify-center space-x-2 opacity-0 group-hover:opacity-100"><button onClick={() => setEditingLog(l)} className="text-blue-500 hover:text-blue-700"><Edit size={16} /></button><button onClick={() => setDeleteConfirmId(l.id)} className="text-red-500 hover:text-red-700"><Trash2 size={16}/></button></div>
                         )}
                       </td>
                     </tr>
-                  ))}
+                  )})}
                 </tbody>
               </table>
             </div>
           </div>
+
+          {/* Modal Edit Log */}
           {editingLog && (
             <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
               <div className="bg-white dark:bg-gray-800 w-full max-w-sm rounded-2xl p-6">
-                <h3 className="font-bold mb-4 flex items-center"><Edit className="mr-2 text-blue-500"/> Edit Log</h3>
+                <h3 className="font-bold mb-4 flex items-center"><Edit className="mr-2 text-blue-500"/> Edit Log Absensi</h3>
                 <div className="space-y-4">
-                  <select value={editingLog.type} onChange={(e) => setEditingLog({...editingLog, type: e.target.value})} className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700"><option value="Masuk">Masuk</option><option value="Pulang">Pulang</option><option value="Izin">Izin</option><option value="Sakit">Sakit</option></select>
-                  <input type="text" value={editingLog.lateStatus} onChange={(e) => setEditingLog({...editingLog, lateStatus: e.target.value})} className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700" placeholder="Detail status" />
-                  <div className="flex space-x-3"><button onClick={() => setEditingLog(null)} className="flex-1 py-2 bg-gray-100 dark:bg-gray-700 rounded-lg">Batal</button><button onClick={handleSaveEdit} className="flex-1 py-2 bg-blue-600 text-white rounded-lg">Simpan</button></div>
+                  <div><label className="text-xs font-bold text-gray-500">Pegawai</label><div className="font-bold">{editingLog.name}</div></div>
+                  <div><label className="text-xs font-bold text-gray-500">Tipe Absen</label><select value={editingLog.type} onChange={(e) => setEditingLog({...editingLog, type: e.target.value})} className="w-full px-3 py-2 border rounded-lg outline-none dark:bg-gray-700 dark:border-gray-600"><option value="Masuk">Masuk</option><option value="Pulang">Pulang</option><option value="Izin">Izin</option><option value="Sakit">Sakit</option></select></div>
+                  <div><label className="text-xs font-bold text-gray-500">Keterangan / Keterlambatan</label><input type="text" value={editingLog.statusDetil} onChange={(e) => setEditingLog({...editingLog, statusDetil: e.target.value})} className="w-full px-3 py-2 border rounded-lg outline-none dark:bg-gray-700 dark:border-gray-600" placeholder="Detail status" /></div>
+                  <div className="flex space-x-3 pt-2"><button onClick={() => setEditingLog(null)} className="flex-1 py-2 bg-gray-100 dark:bg-gray-700 rounded-lg font-bold">Batal</button><button onClick={handleSaveEdit} className="flex-1 py-2 bg-blue-600 text-white rounded-lg font-bold">Simpan</button></div>
                 </div>
               </div>
             </div>
           )}
         </div>
-      );
+      )
     }
 
     function AdminCMS({ cmsConfig, setCmsConfig }) {
       const [localConfig, setLocalConfig] = useState(cmsConfig);
-      const [testStatus, setTestStatus] = useState('');
       const [gpsLoading, setGpsLoading] = useState(false);
+      const [newAdminPassword, setNewAdminPassword] = useState('');
+      const [isChangingPass, setIsChangingPass] = useState(false);
 
-      const handleSave = () => { setCmsConfig(localConfig); alert("Tampilan & Konfigurasi disimpan!"); };
+      const isGpsLockActive = localConfig.gpsLockActive === true || String(localConfig.gpsLockActive).toLowerCase() === 'true';
+      
+      const handleSave = async () => { 
+        if (!localConfig.scriptUrl) {
+          alert("URL Script harus diisi!");
+          return;
+        }
+        
+        try {
+          const res = await requestSpreadsheet(localConfig.scriptUrl, 'save_pengaturan', localConfig);
+          if (res && res.status === 'success') {
+            setCmsConfig(localConfig); 
+            alert("Berhasil! Tampilan & Konfigurasi kini telah disimpan permanen ke Google Sheets Anda.");
+          } else {
+            alert("Gagal menyimpan ke Google Sheets: " + (res ? res.message : "Error jaringan"));
+          }
+        } catch (err) {
+          alert("Gagal koneksi ke server Apps Script.");
+        }
+      };
+
+      const handleUpdatePassword = async (e) => {
+        e.preventDefault();
+        if(!newAdminPassword.trim()) return alert("Password baru tidak boleh kosong!");
+        setIsChangingPass(true);
+        try {
+          if (localConfig.scriptUrl) {
+            const res = await requestSpreadsheet(localConfig.scriptUrl, 'tambah_guru', {
+              nip: "admin@sekolah.com", 
+              nama: "Admin Sekolah",
+              jabatan: "Super Admin",
+              noHp: "Bebas",
+              password: newAdminPassword, 
+              fotoProfil: ""
+            });
+            
+            localStorage.setItem('admin_pass', newAdminPassword);
+            alert("Password Administrator berhasil diubah & disinkronkan ke Spreadsheet!");
+            setNewAdminPassword('');
+          } else {
+            localStorage.setItem('admin_pass', newAdminPassword);
+            alert("Password Admin disimpan lokal (karena URL Google Script belum diset).");
+            setNewAdminPassword('');
+          }
+        } catch(err) {
+          alert("Gagal memperbarui password ke Spreadsheet.");
+        } finally {
+          setIsChangingPass(false);
+        }
+      };
 
       const fetchCurrentAdminLocation = () => {
         setGpsLoading(true);
         getSafeCurrentPosition(
-          (pos) => { setLocalConfig(prev => ({...prev, targetLat: pos.coords.latitude.toFixed(6).toString(), targetLng: pos.coords.longitude.toFixed(6).toString()})); setGpsLoading(false); alert("Lokasi diambil!"); },
-          (err) => { setGpsLoading(false); alert(`Gagal GPS: ${err.message}`); }
+          (pos) => { 
+            setLocalConfig(prev => ({
+              ...prev, 
+              targetLat: pos.coords.latitude.toFixed(6).toString(), 
+              targetLng: pos.coords.longitude.toFixed(6).toString()
+            })); 
+            setGpsLoading(false); 
+            alert("Lokasi berhasil diambil!"); 
+          },
+          (err) => { 
+            setGpsLoading(false); 
+            alert(`Gagal mengambil GPS: ${err.message}`); 
+          }
         );
       };
 
-      const testApiConnection = async () => {
-        if (!localConfig.scriptUrl) return alert("Masukkan URL Script!");
-        setTestStatus('Menguji koneksi...');
-        try {
-          const res = await fetch(localConfig.scriptUrl, { method: 'GET' });
-          const data = await res.json();
-          if (data.status === 'success') setTestStatus('KONEKSI SUKSES!');
-          else setTestStatus('RESPONS ERROR!');
-        } catch (err) { setTestStatus('Koneksi terkirim. Jika URL valid, API siap digunakan!'); }
-      };
-
       return (
-        <div className="max-w-3xl mx-auto space-y-6 pb-12 text-gray-900 dark:text-gray-100">
-          <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border dark:border-gray-700 p-6 md:p-8">
-            <h2 className="text-2xl font-bold mb-6 flex items-center"><Settings className="mr-2 text-blue-500" /> CMS & API</h2>
-            <div className="space-y-6">
-              <div><label className="block text-sm font-medium mb-2">Nama Sekolah</label><input type="text" value={localConfig.appName || ''} onChange={(e) => setLocalConfig({...localConfig, appName: e.target.value})} className="w-full px-4 py-3 border rounded-lg dark:bg-gray-700" /></div>
-              
-              <div className="p-5 bg-blue-50 dark:bg-blue-950/20 rounded-xl border border-blue-200"><h3 className="font-bold flex items-center mb-4"><Clock className="mr-2 text-blue-600" /> Waktu Kerja</h3><div className="grid grid-cols-1 sm:grid-cols-3 gap-4"><div><label className="block text-xs font-semibold mb-1">Buka Absen</label><input type="text" value={localConfig.openTimeLimit || ''} onChange={(e) => setLocalConfig({...localConfig, openTimeLimit: e.target.value})} className="w-full px-3 py-2 border rounded-lg dark:bg-gray-800 text-center" /></div><div><label className="block text-xs font-semibold mb-1">Batas Terlambat</label><input type="text" value={localConfig.lateTimeLimit || ''} onChange={(e) => setLocalConfig({...localConfig, lateTimeLimit: e.target.value})} className="w-full px-3 py-2 border rounded-lg dark:bg-gray-800 text-center" /></div><div><label className="block text-xs font-semibold mb-1">Min. Pulang</label><input type="text" value={localConfig.earlyReturnLimit || ''} onChange={(e) => setLocalConfig({...localConfig, earlyReturnLimit: e.target.value})} className="w-full px-3 py-2 border rounded-lg dark:bg-gray-800 text-center" /></div></div></div>
+        <div className="max-w-3xl mx-auto space-y-6 pb-12 animate-fade-in">
+          <div className="bg-white p-6 md:p-8 rounded-2xl shadow border dark:bg-gray-800 dark:border-gray-700">
+            <div className="bg-blue-50 border border-blue-200 dark:bg-blue-950/30 dark:border-blue-900 p-4 rounded-xl mb-6 text-sm text-blue-800 dark:text-blue-200">
+              <span className="font-bold">💡 UPDATE SISTEM:</span> Sekarang semua pengaturan di bawah ini (Jam Buka, Warna, GPS, dll) akan langsung disimpan dan ditarik dari <strong>Google Spreadsheet</strong> Anda! Semua guru akan langsung mendapatkan update-nya tanpa Anda harus membongkar kode HTML lagi.
+            </div>
+            
+            <h2 className="text-xl font-bold mb-6 flex items-center border-b pb-4 dark:border-gray-700"><Settings className="mr-2 text-blue-500" /> Pengaturan Web & API</h2>
+            
+            <div className="space-y-5">
+              <div className="p-4 bg-gray-50 dark:bg-gray-950/20 rounded-xl border dark:border-gray-700">
+                <label className="block text-sm font-bold mb-1 text-blue-600 dark:text-blue-400">URL Web App Google Apps Script</label>
+                <input type="text" value={localConfig.scriptUrl || ''} onChange={(e) => setLocalConfig({...localConfig, scriptUrl: e.target.value})} className="w-full px-3 py-2 border rounded-lg font-mono text-sm dark:bg-gray-700 dark:border-gray-600" placeholder="https://script.google.com/macros/..." />
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Harus diisi agar aplikasi terhubung dengan Database Anda.</p>
+              </div>
 
-              <div className="p-5 bg-yellow-50 dark:bg-yellow-950/20 rounded-xl border border-yellow-200">
-                <div className="flex justify-between items-center"><label className="font-bold flex items-center"><Navigation className="mr-2 text-yellow-600" /> Geofencing GPS</label><button type="button" onClick={() => setLocalConfig({ ...localConfig, gpsLockActive: !localConfig.gpsLockActive })} className={`relative inline-flex h-6 w-11 items-center rounded-full ${localConfig.gpsLockActive ? 'bg-yellow-600' : 'bg-gray-300'}`}><span className={`inline-block h-4 w-4 bg-white rounded-full ${localConfig.gpsLockActive ? 'translate-x-6' : 'translate-x-1'}`} /></button></div>
-                {localConfig.gpsLockActive && (
+              <div><label className="block text-sm font-bold mb-1">Nama Aplikasi</label><input type="text" value={localConfig.appName || ''} onChange={(e) => setLocalConfig({...localConfig, appName: e.target.value})} className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600" /></div>
+              
+              <div className="p-5 bg-blue-50 dark:bg-blue-950/20 rounded-xl border border-blue-200 dark:border-blue-900"><h3 className="font-bold flex items-center mb-4 text-blue-800 dark:text-blue-200"><Clock className="mr-2 text-blue-600" /> Waktu Kerja</h3><div className="grid grid-cols-1 sm:grid-cols-3 gap-4"><div><label className="block text-xs font-semibold mb-1 text-blue-700 dark:text-blue-300">Buka Absen</label><input type="text" value={localConfig.openTimeLimit || ''} onChange={(e) => setLocalConfig({...localConfig, openTimeLimit: e.target.value})} className="w-full px-3 py-2 border rounded-lg text-center dark:bg-gray-800 font-mono" /></div><div><label className="block text-xs font-semibold mb-1 text-blue-700 dark:text-blue-300">Batas Terlambat</label><input type="text" value={localConfig.lateTimeLimit || ''} onChange={(e) => setLocalConfig({...localConfig, lateTimeLimit: e.target.value})} className="w-full px-3 py-2 border rounded-lg text-center dark:bg-gray-800 font-mono" /></div><div><label className="block text-xs font-semibold mb-1 text-blue-700 dark:text-blue-300">Min. Pulang</label><input type="text" value={localConfig.earlyReturnLimit || ''} onChange={(e) => setLocalConfig({...localConfig, earlyReturnLimit: e.target.value})} className="w-full px-3 py-2 border rounded-lg text-center dark:bg-gray-800 font-mono" /></div></div></div>
+
+              <div className="p-5 bg-yellow-50 dark:bg-yellow-950/20 rounded-xl border border-yellow-200 dark:border-yellow-900">
+                <div className="flex justify-between items-center"><label className="font-bold flex items-center text-yellow-800 dark:text-yellow-200"><Navigation className="mr-2 text-yellow-600" /> Geofencing GPS</label><button type="button" onClick={() => setLocalConfig({ ...localConfig, gpsLockActive: !isGpsLockActive })} className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${isGpsLockActive ? 'bg-yellow-600' : 'bg-gray-300 dark:bg-gray-600'}`}><span className={`inline-block h-4 w-4 bg-white rounded-full transition-transform ${isGpsLockActive ? 'translate-x-6' : 'translate-x-1'}`} /></button></div>
+                {isGpsLockActive && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
-                    <div><label className="block text-xs font-semibold mb-1">Latitude</label><input type="text" value={localConfig.targetLat || ''} onChange={(e) => setLocalConfig({...localConfig, targetLat: e.target.value})} className="w-full px-3 py-2 border rounded-lg dark:bg-gray-800" /></div>
-                    <div><label className="block text-xs font-semibold mb-1">Longitude</label><input type="text" value={localConfig.targetLng || ''} onChange={(e) => setLocalConfig({...localConfig, targetLng: e.target.value})} className="w-full px-3 py-2 border rounded-lg dark:bg-gray-800" /></div>
-                    <div className="sm:col-span-2"><label className="block text-xs font-semibold mb-1">Radius (Meter)</label><input type="number" value={localConfig.maxRadius || ''} onChange={(e) => setLocalConfig({...localConfig, maxRadius: e.target.value})} className="w-full px-3 py-2 border rounded-lg dark:bg-gray-800" /></div>
-                    <div className="sm:col-span-2"><button type="button" onClick={fetchCurrentAdminLocation} disabled={gpsLoading} className="w-full py-2 bg-yellow-600 text-white rounded-lg">{gpsLoading ? "Mengambil..." : "Ambil GPS Saat Ini"}</button></div>
+                    <div><label className="block text-xs font-semibold mb-1 text-yellow-700 dark:text-yellow-300">Latitude</label><input type="text" value={localConfig.targetLat || ''} onChange={(e) => setLocalConfig({...localConfig, targetLat: e.target.value})} className="w-full px-3 py-2 border rounded-lg dark:bg-gray-800 dark:border-gray-600 font-mono" /></div>
+                    <div><label className="block text-xs font-semibold mb-1 text-yellow-700 dark:text-yellow-300">Longitude</label><input type="text" value={localConfig.targetLng || ''} onChange={(e) => setLocalConfig({...localConfig, targetLng: e.target.value})} className="w-full px-3 py-2 border rounded-lg dark:bg-gray-800 dark:border-gray-600 font-mono" /></div>
+                    <div className="sm:col-span-2"><label className="block text-xs font-semibold mb-1 text-yellow-700 dark:text-yellow-300">Radius (Meter)</label><input type="number" value={localConfig.maxRadius || ''} onChange={(e) => setLocalConfig({...localConfig, maxRadius: e.target.value})} className="w-full px-3 py-2 border rounded-lg dark:bg-gray-800 dark:border-gray-600 font-mono" /></div>
+                    <div className="sm:col-span-2"><button type="button" onClick={fetchCurrentAdminLocation} className="w-full flex justify-center py-2 px-4 bg-yellow-600 hover:bg-yellow-700 text-white rounded-lg text-xs transition"><MapPin size={14} className="mr-1.5"/> Ambil GPS Saya Sekarang</button></div>
                   </div>
                 )}
               </div>
 
-              <div className="p-4 bg-gray-50 dark:bg-gray-700/30 rounded-xl border"><label className="font-bold flex items-center mb-2"><LinkIcon className="mr-2 text-blue-500" /> URL Apps Script</label><input type="text" value={localConfig.scriptUrl || ''} onChange={(e) => setLocalConfig({...localConfig, scriptUrl: e.target.value})} className="w-full px-4 py-3 border rounded-lg dark:bg-gray-800" /><div className="mt-2"><button type="button" onClick={testApiConnection} className="px-4 py-1.5 bg-gray-200 dark:bg-gray-700 rounded-lg text-xs font-semibold">Uji API</button> {testStatus && <span className="text-xs text-blue-500 ml-2">{testStatus}</span>}</div></div>
-
-              <div><label className="block text-sm font-medium mb-2">Warna Utama</label><input type="color" value={localConfig.primaryColor || '#3b82f6'} onChange={(e) => setLocalConfig({...localConfig, primaryColor: e.target.value})} className="h-10 w-20 rounded" /></div>
-              
-              <div><label className="block text-sm font-medium mb-2">URL Logo</label><input type="text" value={localConfig.logoUrl || ''} onChange={(e) => setLocalConfig({...localConfig, logoUrl: e.target.value})} className="w-full px-4 py-3 border rounded-lg dark:bg-gray-700" /></div>
-
-              <button onClick={handleSave} className="w-full sm:w-auto px-6 py-3 bg-blue-600 text-white font-medium rounded-lg">Simpan CMS</button>
+              <button onClick={handleSave} className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-3 rounded-lg w-full md:w-auto transition shadow-md">Simpan ke Google Sheets</button>
             </div>
+          </div>
+
+          {/* FORM BARU: GANTI PASSWORD ADMINISTRATOR */}
+          <div className="bg-white p-6 md:p-8 rounded-2xl shadow border dark:bg-gray-800 dark:border-gray-700">
+            <h2 className="text-xl font-bold mb-6 flex items-center border-b pb-4 dark:border-gray-700"><ShieldCheck className="mr-2 text-red-500" /> Ganti Password Administrator</h2>
+            <form onSubmit={handleUpdatePassword} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">Password Baru</label>
+                <input 
+                  type="password" 
+                  value={newAdminPassword} 
+                  onChange={(e) => setNewAdminPassword(e.target.value)} 
+                  placeholder="Masukkan Password Admin Baru" 
+                  className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500" 
+                  required
+                />
+              </div>
+              <button 
+                type="submit" 
+                disabled={isChangingPass}
+                className="bg-red-500 hover:bg-red-600 text-white font-bold px-6 py-2 rounded-lg text-sm transition shadow flex items-center justify-center disabled:opacity-50"
+              >
+                {isChangingPass ? "Memproses..." : "Ganti Password Admin"}
+              </button>
+            </form>
           </div>
         </div>
       );
     }
 
-    // --- RENDER KE DALAM HTML ---
     const root = ReactDOM.createRoot(document.getElementById('root'));
     root.render(<App />);
   </script>
