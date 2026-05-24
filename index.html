@@ -13,7 +13,7 @@
   <script>
     window.APP_CONFIG = {
       // ⚠️ GANTI INI DENGAN URL DEPLOYMENT WEB APP GOOGLE APPS SCRIPT ANDA:
-      scriptUrl: "https://script.google.com/macros/s/AKfycbyZemWiQ7H8oh7y24qiIkWpkx-5kuvFlpk_0UVLMeULSSGlsJ2e3NbyxcaufYKTmfJ4Ug/exec", 
+      scriptUrl: "https://script.google.com/macros/s/AKfycbzba2i5fWerI7TWRL6TdzAtrJ5tapprMXlAGvR6EtZKZoKXSQPI5p7ymilNwfV6CbXXpQ/exec", 
       
       // Pengaturan bawaan (akan otomatis tersinkron dengan Spreadsheet)
       appName: "SmartAbsen Sekolah",
@@ -159,6 +159,10 @@
     function formatTimeOnly(timeStr) {
       if (!timeStr) return '';
       if (typeof timeStr !== 'string') timeStr = String(timeStr);
+      
+      // PERBAIKAN: Jika sudah format murni HH:MM (contoh: 06:00), langsung gunakan
+      if (/^\d{1,2}:\d{2}$/.test(timeStr)) return timeStr;
+
       if (timeStr.includes('T') && timeStr.includes('Z')) {
         try {
           const d = new Date(timeStr);
@@ -169,6 +173,13 @@
           }
         } catch(e) {}
       }
+      
+      // PERBAIKAN: Fallback manual jika Google Sheets mengirim teks aneh dengan detik di belakangnya
+      const match = timeStr.match(/(\d{2}):(\d{2}):\d{2}/);
+      if (match) {
+        return `${match[1]}:${match[2]}`;
+      }
+
       return timeStr;
     }
 
@@ -442,7 +453,8 @@
       return (
         <div className="space-y-6 animate-fade-in">
           <div className="bg-white dark:bg-gray-800 rounded-3xl p-8 text-center shadow-sm border dark:border-gray-700">
-            <h1 className="text-5xl font-black tracking-tight mb-2">{time.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</h1>
+            {/* Memaksa jam di layar menggunakan format titik dua (:) */}
+            <h1 className="text-5xl font-black tracking-tight mb-2">{time.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</h1>
             <p className="text-gray-500 font-medium">{time.toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</p>
           </div>
           <div className="grid grid-cols-2 gap-4">
@@ -488,10 +500,17 @@
                 const userLat = pos.coords.latitude;
                 const userLng = pos.coords.longitude;
                 setGps({ lat: userLat, lng: userLng });
-                if (isGpsLockActive && !isIzinSakit) {
-                  const dist = calculateDistance(userLat, userLng, parseFloat(cmsConfig.targetLat||0), parseFloat(cmsConfig.targetLng||0));
+                
+                // PERBAIKAN: Selalu hitung dan simpan jarak (distance) dari sekolah 
+                // meskipun fitur "Kunci Radius GPS" (Geofencing) sedang dinonaktifkan.
+                let dist = null;
+                if (cmsConfig.targetLat && cmsConfig.targetLng) {
+                  dist = calculateDistance(userLat, userLng, parseFloat(cmsConfig.targetLat), parseFloat(cmsConfig.targetLng));
                   setCurrentDistance(dist);
-                  if (dist > parseFloat(cmsConfig.maxRadius||100)) {
+                }
+
+                if (isGpsLockActive && !isIzinSakit) {
+                  if (dist !== null && dist > parseFloat(cmsConfig.maxRadius||100)) {
                     setIsWithinRadius(false); setStatus(`Di luar radius! Jarak: ${Math.round(dist)}m`);
                   } else setStatus('Posisikan wajah Anda');
                 } else setStatus(isIzinSakit ? 'Isi keterangan' : 'Posisikan wajah Anda');
@@ -570,8 +589,9 @@
                 data: { 
                   nip: userProfile.nip, 
                   nama: userProfile.name, 
-                  tanggal: new Date().toLocaleDateString('id-ID'), 
-                  jam: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }), 
+                  // Memaksa format tanggal dan jam standar yang rapi ke Spreadsheet (DD/MM/YYYY dan HH:MM:SS)
+                  tanggal: new Date().toLocaleDateString('en-GB'), 
+                  jam: new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' }), 
                   status: finalStatusString, 
                   keterlambatan: lateDurationText,
                   jarakMeter: currentDistance ? Math.round(currentDistance) : 0,
@@ -685,9 +705,9 @@
                     <div className="flex items-center">
                       <div className={`w-10 h-10 rounded flex items-center justify-center mr-3 text-white font-bold ${log.type === 'Masuk' ? 'bg-green-500' : log.type === 'Pulang' ? 'bg-red-500' : (log.type === 'Izin' ? 'bg-yellow-500' : 'bg-blue-500')}`}>{log.type ? log.type.charAt(0) : 'A'}</div>
                       <div className="flex-1 text-sm">
-                        <h4 className="font-semibold">{log.type} {log.keterlambatan && log.keterlambatan !== '-' && <span className="text-red-500 text-xs ml-1">({log.keterlambatan === 'Terlambat' ? 'Telat' : log.keterlambatan})</span>}</h4>
+                        <h4 className="font-semibold capitalize">{log.type} {log.keterlambatan && log.keterlambatan !== '-' && <span className="text-red-500 text-xs ml-1">({log.keterlambatan === 'Terlambat' ? 'Telat' : log.keterlambatan})</span>}</h4>
                         <p className="text-xs text-gray-500">{log.waktu}</p>
-                        <p className="text-[11px] font-medium text-gray-600 dark:text-gray-400">{log.statusDetil}</p>
+                        <p className="text-[11px] font-medium text-gray-600 dark:text-gray-400 capitalize">{log.statusDetil}</p>
                       </div>
                     </div>
                     {log.photoBase64 && (
@@ -738,6 +758,7 @@
       const [showForm, setShowForm] = useState(false);
       const [formData, setFormData] = useState({ nip: '', nama: '', gender: 'Laki-laki', jabatan: 'Guru' });
       const [editingStaff, setEditingStaff] = useState(null);
+      const [deleteConfirmId, setDeleteConfirmId] = useState(null);
 
       const handleSave = async (e) => {
         e.preventDefault();
@@ -751,30 +772,27 @@
         setShowForm(false); setFormData({ nip: '', nama: '', gender: 'Laki-laki', jabatan: 'Guru' });
       };
 
-      // === PERBAIKAN: Hubungkan fungsi Hapus di Dashboard Admin ke Google Spreadsheet ===
       const handleDelete = async (id, nip) => {
-        if(confirm("Hapus pegawai ini? Mereka tidak akan bisa melakukan absensi lagi.")) {
-          // Update lokal UI dlu biar instan respon
-          const list = registeredStaff.filter(s => s.id !== id);
-          setRegisteredStaff(list); 
-          localStorage.setItem('absen_staff_list', JSON.stringify(list));
+        // Menghapus blokir alert confirm() dan mengganti dengan logika tombol "Ya/Tidak" di antarmuka
+        const list = registeredStaff.filter(s => s.id !== id);
+        setRegisteredStaff(list); 
+        localStorage.setItem('absen_staff_list', JSON.stringify(list));
+        setDeleteConfirmId(null);
 
-          // Kirim sinyal hapus ke Google Sheets API
-          if (cmsConfig.scriptUrl) {
-            try {
-              await fetch(cmsConfig.scriptUrl, {
-                method: 'POST',
-                mode: 'no-cors',
-                headers: { 'Content-Type': 'text/plain' },
-                body: JSON.stringify({
-                  action: 'hapus_guru',
-                  data: { nip: nip }
-                })
-              });
-              alert("Pegawai berhasil dihapus dari Spreadsheet!");
-            } catch (e) {
-              console.error("Gagal menghapus dari Spreadsheet:", e);
-            }
+        // Kirim sinyal hapus ke Google Sheets API
+        if (cmsConfig.scriptUrl) {
+          try {
+            await fetch(cmsConfig.scriptUrl, {
+              method: 'POST',
+              mode: 'no-cors',
+              headers: { 'Content-Type': 'text/plain' },
+              body: JSON.stringify({
+                action: 'hapus_guru',
+                data: { nip: nip }
+              })
+            });
+          } catch (e) {
+            console.error("Gagal menghapus dari Spreadsheet:", e);
           }
         }
       };
@@ -811,11 +829,20 @@
                     <td className="p-4">{s.gender}</td>
                     <td className="p-4"><span className="px-2 py-1 bg-gray-100 dark:bg-gray-700 rounded text-xs font-medium">{s.jabatan}</span></td>
                     <td className="p-4 text-center">
-                      <div className="flex justify-center space-x-3">
-                        <button onClick={() => setEditingStaff(s)} className="text-blue-500 hover:text-blue-700 transition" title="Edit Pegawai"><Edit size={16} /></button>
-                        {/* PERBAIKAN UTAMA: Teruskan parameter s.id dan s.nip ke fungsi handleDelete */}
-                        <button onClick={()=>handleDelete(s.id, s.nip)} className="text-red-500 hover:text-red-700 transition" title="Hapus Pegawai"><Trash2 size={16}/></button>
-                      </div>
+                      {deleteConfirmId === s.id ? (
+                        <div className="flex flex-col items-center space-y-1">
+                          <span className="text-[10px] text-red-500 font-bold">Yakin?</span>
+                          <div className="flex space-x-2">
+                            <button onClick={() => handleDelete(s.id, s.nip)} className="bg-red-500 text-white px-2 py-0.5 rounded text-[10px]">Ya</button>
+                            <button onClick={() => setDeleteConfirmId(null)} className="bg-gray-200 px-2 py-0.5 rounded text-[10px]">Batal</button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex justify-center space-x-3">
+                          <button onClick={() => setEditingStaff(s)} className="text-blue-500 hover:text-blue-700 transition" title="Edit Pegawai"><Edit size={16} /></button>
+                          <button onClick={() => setDeleteConfirmId(s.id)} className="text-red-500 hover:text-red-700 transition" title="Hapus Pegawai"><Trash2 size={16}/></button>
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -924,48 +951,65 @@
 
       const filteredLogs = allLogs.filter(log => {
         if (selectedMonth === 'all') return true;
-        // Parsing aman dari string gabungan waktu (dd/mm/yyyy hh:mm:ss)
-        var parts = log.waktu.split(" ");
+        if (!log.waktu) return false;
+        
+        // Parsing aman dari string gabungan waktu
+        var parts = String(log.waktu).split(" ");
         if (parts.length > 0) {
-          var dateParts = parts[0].split("/");
-          if (dateParts.length === 3) {
-            return dateParts[1] === selectedMonth;
+          var dateStr = parts[0];
+          // Ambil semua angka untuk mencari bulan
+          var dateNums = dateStr.split(/\D+/).filter(Boolean).map(Number);
+          if (dateNums.length >= 3) {
+            var logMonthNum;
+            if (dateNums[0] > 2000) logMonthNum = dateNums[1]; // yyyy-mm-dd
+            else logMonthNum = dateNums[1]; // dd/mm/yyyy (umumnya bulan di tengah)
+            
+            return parseInt(logMonthNum, 10) === parseInt(selectedMonth, 10);
           }
         }
         return false;
       });
 
-      // --- PERBAIKAN SINKRONISASI REKAPITULASI HARI INI SECARA AKURAT ---
+      // --- SINKRONISASI REKAPITULASI HARI INI SECARA AKURAT ---
       const nowObject = new Date();
-      const currentDayStr = String(nowObject.getDate());
-      const currentMonthStr = String(nowObject.getMonth() + 1);
-      const currentYearStr = String(nowObject.getFullYear());
+      const currentDay = nowObject.getDate();
+      const currentMonth = nowObject.getMonth() + 1;
+      const currentYear = nowObject.getFullYear();
       
-      // === DEFINISIKAN ULANG VARIABEL YANG ERROR ===
       const todayISOString = nowObject.toLocaleDateString('id-ID'); // Format: "dd/mm/yyyy"
 
       const todayLogs = allLogs.filter(l => {
         if (!l.waktu) return false;
-        var logDateOnly = l.waktu.split(" ")[0]; // Mengambil bagian "dd/mm/yyyy"
-        var parts = logDateOnly.split("/");
-        if (parts.length === 3) {
-          var logDay = String(parseInt(parts[0], 10));
-          var logMonth = String(parseInt(parts[1], 10));
-          var logYear = String(parseInt(parts[2], 10));
-          return currentDayStr === logDay && currentMonthStr === logMonth && currentYearStr === logYear;
+        const datePart = String(l.waktu).split(" ")[0]; 
+        
+        // Deteksi Tanggal SUPER AMAN. 
+        // Mengambil semua angka dari tanggal dan mengabaikan garis miring (/) atau strip (-)
+        const nums = datePart.split(/\D+/).filter(Boolean).map(Number);
+        
+        if (nums.length >= 3) {
+          let logY, logM, logD;
+          if (nums[0] > 2000) { logY = nums[0]; logM = nums[1]; logD = nums[2]; } // Format yyyy-mm-dd
+          else { logD = nums[0]; logM = nums[1]; logY = nums[2]; } // Format dd/mm/yyyy atau mm/dd/yyyy
+          
+          if (logY === currentYear) {
+            // Cek apakah tanggal & bulan cocok (Mendukung kebalikan posisi dd/mm dan mm/dd dari Google Sheets)
+            if ((logD === currentDay && logM === currentMonth) || (logD === currentMonth && logM === currentDay)) {
+              return true;
+            }
+          }
         }
         return false;
       });
       
-      const totalMasuk = todayLogs.filter(l => l.type === 'Masuk').length;
+      // Mengabaikan huruf besar/kecil (Case-Insensitive) agar data dari Apps Script 
+      // yang tersimpan sebagai 'izin' (huruf kecil) atau 'Izin' (huruf besar) tetap terhitung semua!
+      const totalMasuk = todayLogs.filter(l => String(l.type || '').toLowerCase() === 'masuk').length;
       
-      // PERBAIKAN: "Tepat Waktu" HANYA diambil dari absensi jenis "Masuk" (Bukan dari log absen Pulang)
-      const totalTepatWaktu = todayLogs.filter(l => l.type === 'Masuk' && (l.statusDetil || '').indexOf('Tepat Waktu') === 0).length;
-      const totalTerlambat = todayLogs.filter(l => l.type === 'Masuk' && (l.statusDetil || '').indexOf('Terlambat') === 0).length;
+      const totalTepatWaktu = todayLogs.filter(l => String(l.type || '').toLowerCase() === 'masuk' && String(l.statusDetil || '').toLowerCase().includes('tepat waktu')).length;
+      const totalTerlambat = todayLogs.filter(l => String(l.type || '').toLowerCase() === 'masuk' && String(l.statusDetil || '').toLowerCase().includes('terlambat')).length;
       
-      // PERBAIKAN: Menghubungkan log tipe "Izin" & "Sakit" secara realtime dari Spreadsheet
-      const totalIzin = todayLogs.filter(l => l.type === 'Izin').length;
-      const totalSakit = todayLogs.filter(l => l.type === 'Sakit').length;
+      const totalIzin = todayLogs.filter(l => String(l.type || '').toLowerCase() === 'izin').length;
+      const totalSakit = todayLogs.filter(l => String(l.type || '').toLowerCase() === 'sakit').length;
 
       const handleExportCSV = () => {
         let csvContent = "data:text/csv;charset=utf-8,Nama,Tipe,Status Detil,Keterlambatan,Jarak (m),Waktu,Lokasi (Lat,Lng),Link_Foto\n";
@@ -977,10 +1021,27 @@
       };
 
       const handleDeleteLog = async (logId) => {
-        if (confirm("Hapus data absensi ini di layar? (Note: Karena Anda menggunakan Spreadsheet, Anda juga harus menghapusnya manual di Google Sheets agar terhapus permanen)")) {
-          const list = allLogs.filter(l => l.id !== logId);
-          setAllLogs(list);
-          setDeleteConfirmId(null);
+        // Membuang alert kotak browser confirm() yang diblokir oleh sistem keamanan,
+        // Karena kita sudah punya konfirmasi "Ya" atau "Batal" secara langsung di tabel.
+        const list = allLogs.filter(l => l.id !== logId);
+        setAllLogs(list);
+        setDeleteConfirmId(null);
+        
+        // Kirim sinyal hapus ke Google Sheets API
+        if (cmsConfig.scriptUrl) {
+          try {
+            await fetch(cmsConfig.scriptUrl, {
+              method: 'POST',
+              mode: 'no-cors',
+              headers: { 'Content-Type': 'text/plain' },
+              body: JSON.stringify({
+                action: 'hapus_log',
+                data: { id: logId }
+              })
+            });
+          } catch (e) {
+            console.error("Gagal menghapus dari Spreadsheet:", e);
+          }
         }
       };
 
@@ -1057,9 +1118,10 @@
                     return (
                     <tr key={l.id} className="border-b dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/50 group">
                       <td className="p-3"><p className="font-bold">{l.name}</p><p className="text-xs text-gray-500">{l.nip}</p></td>
-                      <td className="p-3"><span className="px-2 py-1 bg-gray-100 dark:bg-gray-700 rounded text-xs font-bold">{l.type}</span></td>
-                      <td className="p-3"><span className="text-xs text-gray-600 dark:text-gray-400 truncate max-w-[150px] block" title={l.statusDetil}>{l.statusDetil}</span></td>
-                      <td className="p-3"><span className="text-xs font-bold text-red-600">{l.keterlambatan}</span></td>
+                      {/* PENAMBAHAN CLASS capitalize AGAR HURUF DEPAN SELALU BESAR (KAPITAL) */}
+                      <td className="p-3"><span className="px-2 py-1 bg-gray-100 dark:bg-gray-700 rounded text-xs font-bold capitalize">{l.type}</span></td>
+                      <td className="p-3"><span className="text-xs text-gray-600 dark:text-gray-400 truncate max-w-[150px] block capitalize" title={l.statusDetil}>{l.statusDetil}</span></td>
+                      <td className="p-3"><span className="text-xs font-bold text-red-600 capitalize">{l.keterlambatan}</span></td>
                       <td className="p-3 text-xs">{l.jarakMeter}m</td>
                       <td className="p-3 text-xs">{l.waktu}</td>
                       <td className="p-3 text-xs">{l.lat}</td>
@@ -1108,6 +1170,10 @@
       const [gpsLoading, setGpsLoading] = useState(false);
       const [newAdminPassword, setNewAdminPassword] = useState('');
       const [isChangingPass, setIsChangingPass] = useState(false);
+
+      useEffect(() => {
+        setLocalConfig(cmsConfig);
+      }, [cmsConfig]);
 
       const isGpsLockActive = localConfig.gpsLockActive === true || String(localConfig.gpsLockActive).toLowerCase() === 'true';
       
